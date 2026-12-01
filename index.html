@@ -1,0 +1,2990 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spatial Cut — Mouse-First Прототип</title>
+  <style>
+    :root {
+      --bg-canvas: #161619;
+      --bg-panel: #202025;
+      --bg-panel-elev: #282830;
+      --bg-card: #24242c;
+      --bg-deck: #131317;
+      --bg-control: #1a1a20;
+      --bg-control-hover: #2d2d37;
+      --border-subtle: #30303a;
+      --border-strong: #484857;
+
+      --text-primary: #ececf2;
+      --text-secondary: #9c9cab;
+      --text-muted: #686878;
+
+      --accent-blue: #1473e6;
+      --accent-blue-hover: #2680eb;
+      --accent-blue-soft: rgba(20, 115, 230, 0.2);
+      --accent-blue-text: #74b4ff;
+
+      --accent-playhead: #ff5638;
+      --accent-green: #22c55e;
+      --accent-green-soft: rgba(34, 197, 94, 0.26);
+      --accent-green-text: #4ade80;
+      --accent-amber: #f59e0b;
+      --accent-amber-soft: rgba(245, 158, 11, 0.22);
+      --accent-amber-text: #fbbf24;
+
+      --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ==================== TOP BAR ==================== */
+    .topbar {
+      height: 44px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 12px;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .brand-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: #2f1433;
+      border: 1px solid #ff61f6;
+      color: #ff61f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 18px;
+      background: var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      background: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-control-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:disabled { opacity: 0.36; cursor: default; }
+
+    .btn.primary {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #fff;
+    }
+    .btn.primary:hover:not(:disabled) { background: var(--accent-blue-hover); }
+
+    .btn.green {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(34, 197, 94, 0.55);
+      color: var(--accent-green-text);
+    }
+    .btn.green:hover:not(:disabled) {
+      background: rgba(34, 197, 94, 0.32);
+      color: #fff;
+    }
+
+    .btn.demo {
+      color: #d8b4fe;
+      border-color: rgba(192, 132, 252, 0.35);
+      background: rgba(168, 85, 247, 0.12);
+    }
+    .btn.demo:hover:not(:disabled) { background: rgba(168, 85, 247, 0.22); }
+
+    .btn.icon { width: 28px; padding: 0; }
+
+    .mouse-guide {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .mouse-guide b { color: var(--text-primary); font-weight: 500; }
+
+    /* ==================== UPPER WORKSPACE ==================== */
+    .upper-zone {
+      flex: 1 1 auto;
+      min-height: 180px;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .table-pane {
+      flex: 1 1 auto;
+      min-width: 260px;
+      position: relative;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+      background-size: 24px 24px;
+      cursor: grab;
+      transition: box-shadow 0.14s ease;
+    }
+
+    .table-pane.is-panning { cursor: grabbing; }
+    .table-pane.drop-ready {
+      box-shadow: inset 0 0 0 2px var(--accent-green);
+    }
+
+    .table-world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      transform-origin: 0 0;
+    }
+
+    .table-hud {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .table-pill {
+      pointer-events: auto;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 5px;
+      background: rgba(32, 32, 37, 0.92);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .table-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+    .table-empty.hidden { display: none; }
+    .table-empty-title { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .table-empty-sub { font-size: 12px; max-width: 390px; line-height: 1.5; color: var(--text-secondary); }
+
+    /* Cards on Spatial Table */
+    .clip-card {
+      position: absolute;
+      width: 236px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .clip-card:hover { border-color: #6d6d84; }
+
+    .clip-card.active {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 1.5px var(--accent-blue), 0 8px 24px rgba(0, 0, 0, 0.42);
+      z-index: 15;
+    }
+
+    .clip-card.just-spawned {
+      animation: cardPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes cardPop {
+      from { transform: scale(0.9); opacity: 0.4; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .clip-card[data-tag="1"] { --tag-c: #ef4444; }
+    .clip-card[data-tag="2"] { --tag-c: #f59e0b; }
+    .clip-card[data-tag="3"] { --tag-c: #22c55e; }
+    .clip-card[data-tag="4"] { --tag-c: #06b6d4; }
+    .clip-card[data-tag="5"] { --tag-c: #3b82f6; }
+    .clip-card[data-tag="6"] { --tag-c: #a855f7; }
+
+    .clip-card[data-tag] .card-header {
+      box-shadow: inset 4px 0 0 var(--tag-c);
+      padding-left: 10px;
+    }
+
+    .card-header {
+      height: 27px;
+      padding: 0 6px 0 8px;
+      background: #1f1f26;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .card-title-input {
+      flex: 1;
+      min-width: 0;
+      height: 19px;
+      background: #121216;
+      border: 1px solid var(--accent-blue);
+      border-radius: 3px;
+      color: var(--text-primary);
+      padding: 0 5px;
+      font-size: 11px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .card-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      transition: background 0.1s ease;
+    }
+
+    .card-badge.src {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-secondary);
+    }
+
+    .card-badge.frag {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--accent-amber-text);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+      cursor: pointer;
+    }
+    .card-badge.frag:hover {
+      background: rgba(245, 158, 11, 0.3);
+      color: #fff;
+    }
+
+    .card-del {
+      width: 17px;
+      height: 17px;
+      border-radius: 3px;
+      color: var(--text-muted);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .clip-card:hover .card-del { display: inline-flex; }
+    .card-del:hover { background: rgba(239, 68, 68, 0.22); color: #ff7b7b; }
+
+    .card-strip {
+      position: relative;
+      height: 62px;
+      background: #111115;
+      overflow: hidden;
+    }
+
+    .card-thumbs-track {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      display: flex;
+      pointer-events: none;
+    }
+
+    .card-thumbs-track img {
+      height: 100%;
+      flex: 1 1 0;
+      min-width: 0;
+      object-fit: cover;
+      border-right: 1px solid rgba(0, 0, 0, 0.35);
+    }
+
+    .card-ranges-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .card-range-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(34, 197, 94, 0.28);
+      border-top: 2px solid var(--accent-green);
+      border-bottom: 2px solid var(--accent-green);
+    }
+
+    .card-playhead-dot {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: var(--accent-playhead);
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    .card-footer {
+      height: 23px;
+      padding: 0 7px;
+      background: #1b1b21;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-secondary);
+    }
+
+    .card-sub-count {
+      color: var(--accent-green-text);
+      font-weight: 600;
+    }
+
+    /* Resizers */
+    .resizer-v {
+      width: 6px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+      cursor: ew-resize;
+      transition: background 0.12s ease;
+    }
+    .resizer-v:hover, .resizer-v.dragging { background: var(--accent-blue); }
+
+    .resizer-h {
+      height: 6px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      cursor: ns-resize;
+      transition: background 0.12s ease;
+    }
+    .resizer-h:hover, .resizer-h.dragging { background: var(--accent-blue); }
+
+    /* Player Pane */
+    .player-pane {
+      width: 44%;
+      min-width: 300px;
+      max-width: 68%;
+      flex-shrink: 0;
+      background: #101014;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .player-header {
+      height: 32px;
+      padding: 0 12px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .player-clip-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .player-meta-tc {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .player-stage {
+      flex: 1;
+      position: relative;
+      background: #0a0a0d;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .video-pool { position: absolute; inset: 0; }
+    .video-pool video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .video-pool video.active { opacity: 1; z-index: 2; }
+
+    .player-empty { color: var(--text-muted); font-size: 12px; z-index: 1; pointer-events: none; }
+
+    .player-status-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 5;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(12, 12, 16, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #ececf4;
+      display: none;
+      pointer-events: none;
+    }
+    .player-status-badge.visible { display: inline-block; }
+
+    /* ==================== BOTTOM REVIEW DECK ==================== */
+    .review-deck {
+      height: 264px;
+      min-height: 215px;
+      max-height: 440px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .deck-header {
+      height: 40px;
+      padding: 0 14px;
+      background: var(--bg-panel-elev);
+      border-bottom: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .deck-header-left, .deck-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .deck-header-left { justify-self: start; }
+    .deck-header-right { justify-self: end; }
+
+    /* Centered Transport Cluster in the Deck Header */
+    .deck-transport {
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .deck-transport .btn { height: 24px; padding: 0 8px; }
+    .deck-transport .btn.primary { padding: 0 12px; }
+
+    .deck-title {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 220px;
+    }
+
+    /* Prominent Two-Mode Switcher: Slice Inside vs Edit Outer Bounds */
+    .mode-switcher {
+      display: inline-flex;
+      align-items: center;
+      background: #16161b;
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mode-tab {
+      height: 26px;
+      padding: 0 11px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .mode-tab:hover:not(:disabled) { color: var(--text-primary); }
+    .mode-tab:disabled { opacity: 0.35; cursor: default; }
+
+    .mode-tab.active-slice {
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--accent-green-text);
+      box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.45);
+    }
+
+    .mode-tab.active-bounds {
+      background: rgba(245, 158, 11, 0.22);
+      color: var(--accent-amber-text);
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.5);
+    }
+
+    .deck-scope-hint {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Timeline Core in Deck */
+    .deck-timeline-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background: var(--bg-deck);
+      overflow: hidden;
+    }
+
+    .deck-empty-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      background: var(--bg-deck);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+    .deck-empty-overlay.hidden { display: none; }
+
+    /* 1) Ruler Row — always scrubs playhead */
+    .deck-ruler {
+      height: 24px;
+      flex-shrink: 0;
+      background: #1b1b22;
+      border-bottom: 1px solid var(--border-subtle);
+      position: relative;
+      cursor: ew-resize;
+    }
+    .deck-ruler canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+    /* 2) Main Media Track — drag to draw multiple green fragments! */
+    .deck-track {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      cursor: crosshair;
+      overflow: hidden;
+    }
+
+    .review-deck.bounds-mode .deck-track {
+      cursor: default;
+    }
+
+    .deck-filmstrip-row {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 46%;
+      background: #0f0f13;
+      overflow: hidden;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+
+    .deck-filmstrip-inner {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      display: flex;
+    }
+
+    .deck-filmstrip-inner img {
+      height: 100%;
+      flex: 1 1 0;
+      min-width: 0;
+      object-fit: cover;
+      opacity: 0.85;
+      border-right: 1px solid rgba(0, 0, 0, 0.35);
+    }
+
+    .deck-wave-row {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 54%;
+      background: #141e20;
+      pointer-events: none;
+    }
+    .deck-wave-row canvas { display: block; width: 100%; height: 100%; }
+
+    /* Multiple Green Fragment Ranges Layer */
+    .deck-ranges-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+    }
+
+    .review-deck.bounds-mode .deck-ranges-layer {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    .deck-range {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: var(--accent-green-soft);
+      border-top: 2px solid var(--accent-green);
+      border-bottom: 2px solid var(--accent-green);
+      box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.35);
+      pointer-events: auto;
+      cursor: grab;
+      transition: background 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .deck-range:hover {
+      background: rgba(34, 197, 94, 0.34);
+      box-shadow: inset 0 0 0 1.5px #86efac;
+      z-index: 20;
+    }
+
+    .deck-range:active { cursor: grabbing; }
+
+    .deck-range.is-extracted {
+      background: rgba(34, 197, 94, 0.17);
+      border-top-style: dashed;
+      border-bottom-style: dashed;
+    }
+
+    .deck-range-bar {
+      position: absolute;
+      top: 4px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      pointer-events: none;
+    }
+
+    .deck-range-pill {
+      background: rgba(15, 118, 52, 0.94);
+      color: #ecfdf5;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .deck-range-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      pointer-events: auto;
+      flex-shrink: 0;
+    }
+
+    .range-mini-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: rgba(14, 14, 18, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ecfdf5;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+    .range-mini-btn.extract:hover { background: var(--accent-green); border-color: var(--accent-green); color: #052e16; font-weight: 700; }
+    .range-mini-btn.del:hover { background: #ef4444; border-color: #ef4444; color: #fff; }
+
+    .deck-range-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 12px;
+      cursor: ew-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 22;
+    }
+    .deck-range-handle.left { left: -6px; }
+    .deck-range-handle.right { right: -6px; }
+    .deck-range-handle::before {
+      content: "";
+      width: 4px;
+      height: 100%;
+      background: var(--accent-green);
+      transition: width 0.1s ease, background 0.1s ease;
+    }
+    .deck-range-handle:hover::before { width: 6px; background: #86efac; }
+
+    /* Amber Outer Bounds Window (mode = "bounds") */
+    .bounds-mask {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(8, 8, 12, 0.76);
+      pointer-events: none;
+      z-index: 23;
+      display: none;
+    }
+
+    .bounds-window {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-top: 2.5px solid var(--accent-amber);
+      border-bottom: 2.5px solid var(--accent-amber);
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.5);
+      pointer-events: auto;
+      cursor: grab;
+      z-index: 25;
+      display: none;
+    }
+    .bounds-window:active { cursor: grabbing; }
+
+    .bounds-window-pill {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(180, 83, 9, 0.94);
+      color: #fffbeb;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .bounds-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      cursor: ew-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 26;
+    }
+    .bounds-handle.left { left: -7px; }
+    .bounds-handle.right { right: -7px; }
+    .bounds-handle::before {
+      content: "";
+      width: 5px;
+      height: 100%;
+      background: var(--accent-amber);
+      border-radius: 1px;
+    }
+    .bounds-handle:hover::before { width: 7px; background: #fde68a; }
+
+    /* Snap Point (Вход) — magnetic flag on the track */
+    .deck-snap-flag {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 2px;
+      margin-left: -1px;
+      background: var(--accent-playhead);
+      opacity: 0.9;
+      z-index: 30;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .snap-flag-chip {
+      position: absolute;
+      top: 3px;
+      left: 1px;
+      transform: translateX(-50%);
+      background: rgba(14, 14, 18, 0.94);
+      border: 1px solid var(--accent-playhead);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .deck-snap-flag.hot {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+    }
+    .deck-snap-flag.hot .snap-flag-chip {
+      border-color: var(--accent-green);
+      color: var(--accent-green-text);
+    }
+
+    /* Global Playhead Needle */
+    .deck-playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 2px;
+      margin-left: -1px;
+      background: var(--accent-playhead);
+      z-index: 35;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .deck-playhead::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -6px;
+      width: 14px;
+      height: 12px;
+      background: var(--accent-playhead);
+      clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+    }
+
+    .playhead-in-btn {
+      position: absolute;
+      top: 15px;
+      left: 1px;
+      transform: translateX(-50%);
+      height: 17px;
+      padding: 0 7px;
+      border-radius: 4px;
+      background: rgba(14, 14, 18, 0.92);
+      border: 1px solid var(--accent-playhead);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+    .playhead-in-btn:hover { background: var(--accent-playhead); }
+
+    /* Scrollbar when zoomed in */
+    .deck-scrollbar {
+      height: 10px;
+      background: #141418;
+      border-top: 1px solid var(--border-subtle);
+      position: relative;
+      display: none;
+      cursor: pointer;
+    }
+    .deck-scrollbar.visible { display: block; }
+    .deck-scrollbar-thumb {
+      position: absolute;
+      top: 1px;
+      bottom: 1px;
+      background: rgba(255, 255, 255, 0.24);
+      border-radius: 4px;
+    }
+
+    /* Deck Bottom Controls */
+    .deck-controls {
+      height: 42px;
+      padding: 0 14px;
+      background: var(--bg-panel);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      flex-shrink: 0;
+      overflow-x: auto;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .speed-pills {
+      display: inline-flex;
+      background: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .speed-pill {
+      height: 22px;
+      padding: 0 7px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+    .speed-pill:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.06); }
+    .speed-pill.active { background: var(--accent-blue); color: #fff; font-weight: 600; }
+
+    .deck-tc {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      min-width: 126px;
+      text-align: center;
+    }
+    .deck-tc span { color: var(--text-muted); }
+
+    /* Drag-to-Table Floating Ghost */
+    .drag-ghost {
+      position: fixed;
+      z-index: 999;
+      pointer-events: none;
+      width: 210px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: rgba(20, 32, 26, 0.94);
+      border: 1.5px solid var(--accent-green);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .drag-ghost.visible { display: flex; }
+    .drag-ghost-title { font-size: 11.5px; font-weight: 600; color: #ecfdf5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .drag-ghost-meta { font-family: var(--font-mono); font-size: 10px; color: var(--accent-green-text); }
+
+    /* Drop Overlay & Toast */
+    .drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 115, 230, 0.14);
+      border: 2px dashed var(--accent-blue);
+      z-index: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .drop-overlay.visible { display: flex; }
+    .drop-pill {
+      background: var(--accent-blue);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: 99px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast-box {
+      position: fixed;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #282832;
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-blue); }
+    .toast.green .toast-dot { background: var(--accent-green); }
+    .toast.amber .toast-dot { background: var(--accent-amber); }
+
+    @media (max-width: 1180px) { .mouse-guide { display: none; } }
+  </style>
+</head>
+<body>
+  <input type="file" id="fileInput" accept="video/*" multiple hidden />
+
+  <div class="app">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-badge">Sc</div>
+          <span>Spatial Cut <span style="color:var(--text-muted);font-weight:400">• Отбор мышью</span></span>
+        </div>
+        <div class="divider-v"></div>
+        <button class="btn primary" id="btnUpload">+ Загрузить видео</button>
+        <button class="btn demo" id="btnDemo">✦ Демо-видео (12 сек)</button>
+      </div>
+
+      <div class="mouse-guide">
+        <span><b>Потяни по дорожке</b> — выделить фрагмент</span>
+        <span>•</span>
+        <span><b>Потяни зелёный на стол</b> — вынести</span>
+        <span>•</span>
+        <span><b>Кнопка «Вход» на игле</b> — точка-магнит</span>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn" id="btnFitTable">Сброс стола</button>
+      </div>
+    </header>
+
+    <!-- UPPER WORKSPACE -->
+    <div class="upper-zone" id="upperZone">
+      <section class="table-pane" id="tablePane">
+        <div class="table-hud">
+          <div class="table-pill" id="tableStats">Стол • 0 клипов</div>
+          <div class="table-pill" style="color:var(--text-muted)">Клик по клипу — границы в исходнике • Вкладка «Нарезка внутри» — зелёные фрагменты</div>
+        </div>
+        <div class="table-world" id="tableWorld"></div>
+        <div class="table-empty" id="tableEmpty">
+          <div class="table-empty-title">Перетащите видео сюда или нажмите «Демо-видео»</div>
+          <div class="table-empty-sub">
+            Всё делается мышью: выделяйте несколько зелёных фрагментов прямо на дорожке снизу, вытаскивайте их на стол и при желании нарезайте внутри каждого фрагмента снова.
+          </div>
+        </div>
+      </section>
+
+      <div class="resizer-v" id="resizerV"></div>
+
+      <section class="player-pane" id="playerPane">
+        <div class="player-header">
+          <span class="player-clip-label" id="playerTitle">Плеер</span>
+          <span class="player-meta-tc" id="playerMeta">—</span>
+        </div>
+        <div class="player-stage" id="playerStage" title="Клик по видео — Плей / Пауза">
+          <div class="player-status-badge" id="playerStatusBadge"></div>
+          <div class="video-pool" id="videoPool"></div>
+          <div class="player-empty" id="playerEmpty">Выберите клип на столе</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="resizer-h" id="resizerH"></div>
+
+    <!-- BOTTOM REVIEW DECK -->
+    <section class="review-deck" id="reviewDeck">
+      <div class="deck-header">
+        <div class="deck-header-left">
+          <span class="deck-title" id="deckTitle">Нет активного клипа</span>
+          <div class="mode-switcher" role="tablist" aria-label="Режим работы с клипом">
+            <button class="mode-tab active-bounds" id="tabModeBounds" type="button" title="Показать полный исходник, чтобы расширить или подрезать сам этот клип">
+              ↔ Границы в исходнике
+            </button>
+            <button class="mode-tab" id="tabModeSlice" type="button" title="Выделять один или несколько новых фрагментов внутри этого клипа">
+              ✂ Нарезка внутри
+            </button>
+          </div>
+          <span class="deck-scope-hint" id="deckScopeHint"></span>
+        </div>
+
+        <div class="deck-transport">
+          <button class="btn icon" id="btnToStart" title="В начало">⏮</button>
+          <button class="btn icon" id="btnStepBack" title="Кадр назад">‹</button>
+          <button class="btn primary icon" id="btnPlayPause" title="Воспроизвести / Пауза (Пробел)">▶</button>
+          <button class="btn icon" id="btnStepFwd" title="Кадр вперёд">›</button>
+          <button class="btn icon" id="btnMute" title="Звук">🔊</button>
+          <div class="deck-tc" id="deckTimecode">00:00.00 <span>/ 00:00.00</span></div>
+          <div class="speed-pills" id="speedPills">
+            <button class="speed-pill" data-rate="0.5">0.5×</button>
+            <button class="speed-pill active" data-rate="1">1×</button>
+            <button class="speed-pill" data-rate="1.5">1.5×</button>
+            <button class="speed-pill" data-rate="2">2×</button>
+            <button class="speed-pill" data-rate="3">3×</button>
+          </div>
+        </div>
+
+        <div class="deck-header-right">
+          <button class="btn" id="btnResetBounds" style="display:none" title="Вернуть границы на весь исходный файл">Вернуть весь исходник</button>
+          <button class="btn icon" id="btnDeckZoomOut" title="Отдалить шкалу">−</button>
+          <span style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-secondary);min-width:38px;text-align:center" id="deckZoomLbl">100%</span>
+          <button class="btn icon" id="btnDeckZoomIn" title="Приблизить шкалу (колёсико)">+</button>
+        </div>
+      </div>
+
+      <div class="deck-timeline-wrap" id="deckTimelineWrap">
+        <div class="deck-empty-overlay" id="deckEmptyOverlay">Кликните по клипу на столе, чтобы открыть его в деке</div>
+
+        <!-- 1. Ruler (always moves playhead) -->
+        <div class="deck-ruler" id="deckRuler" title="Кликните или потяните по линейке, чтобы подвинуть иглу">
+          <canvas id="deckRulerCanvas"></canvas>
+        </div>
+
+        <!-- 2. Media Track (drag to paint green fragments; edges snap to the Вход point) -->
+        <div class="deck-track" id="deckTrack" title="Зажмите и потяните — выделить фрагмент • Короткий клик — игла • Тяните край к точке ВХОД — примагнитится">
+          <div class="deck-filmstrip-row">
+            <div class="deck-filmstrip-inner" id="deckFilmstripInner"></div>
+          </div>
+          <div class="deck-wave-row">
+            <canvas id="deckWaveCanvas"></canvas>
+          </div>
+
+          <!-- Multiple Green Sub-Fragments -->
+          <div class="deck-ranges-layer" id="deckRangesLayer"></div>
+
+          <!-- Snap Point flag (Вход) -->
+          <div class="deck-snap-flag" id="deckSnapFlag" style="display:none">
+            <span class="snap-flag-chip"></span>
+          </div>
+
+          <!-- Amber Outer Bounds Editor -->
+          <div class="bounds-mask" id="boundsMaskLeft"></div>
+          <div class="bounds-mask" id="boundsMaskRight"></div>
+          <div class="bounds-window" id="boundsWindow" title="Потяните за края или за саму рамку, чтобы изменить границы этого клипа">
+            <span class="bounds-window-pill" id="boundsWindowPill"></span>
+            <div class="bounds-handle left" data-bounds-handle="left" title="Расширить / подрезать начало"></div>
+            <div class="bounds-handle right" data-bounds-handle="right" title="Расширить / подрезать конец"></div>
+          </div>
+        </div>
+
+        <!-- Red Playhead Needle with Вход button -->
+        <div class="deck-playhead" id="deckPlayhead" style="display:none">
+          <button class="playhead-in-btn" id="btnSnapPoint" type="button">Вход</button>
+        </div>
+
+        <!-- Zoom Scrollbar -->
+        <div class="deck-scrollbar" id="deckScrollbar">
+          <div class="deck-scrollbar-thumb" id="deckScrollbarThumb"></div>
+        </div>
+      </div>
+
+      <div class="deck-controls">
+        <!-- Batch Fragment Actions -->
+        <div class="ctrl-group">
+          <button class="btn green" id="btnExtractAll" disabled title="Вынести все невынесенные зелёные фрагменты на стол сразу">↗ Вынести все</button>
+          <button class="btn" id="btnClearRanges" disabled title="Очистить все зелёные выделения внутри этого клипа">Очистить</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Floating Ghost when dragging a green fragment from deck onto table -->
+  <div class="drag-ghost" id="dragGhost">
+    <div class="drag-ghost-title" id="dragGhostTitle">Фрагмент</div>
+    <div class="drag-ghost-meta" id="dragGhostMeta">00:00.0 – 00:00.0</div>
+  </div>
+
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-pill">Отпустите видеофайлы, чтобы добавить на стол</div>
+  </div>
+  <div class="toast-box" id="toastBox"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ==================== HELPERS ==================== */
+      const MIN_DUR = 0.2;
+      const FRAME_STEP = 1 / 30;
+      let uid = 1;
+      const genId = (p) => `${p}_${Date.now().toString(36)}_${uid++}`;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+      function fmtTC(sec, short = false) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        const f = Math.floor((sec - Math.floor(sec)) * (short ? 10 : 100));
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${short ? f : String(f).padStart(2, "0")}`;
+      }
+
+      function toast(msg, kind = "") {
+        const box = document.getElementById("toastBox");
+        const el = document.createElement("div");
+        el.className = `toast ${kind}`;
+        el.innerHTML = `<span class="toast-dot"></span><span></span>`;
+        el.lastElementChild.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.transition = "opacity 0.2s ease";
+          el.style.opacity = "0";
+          setTimeout(() => el.remove(), 220);
+        }, 2400);
+      }
+
+      /* ==================== STATE ==================== */
+      const state = {
+        mediaPool: new Map(), // mediaId -> { id, name, url, duration, width, height, thumbs, waveform }
+        videoPool: new Map(), // mediaId -> { el, seeking, pendingTime }
+        clips: new Map(),     // clipId  -> { id, mediaId, parentId, depth, name, x, y, inTime, outTime, colorTag, lastPlayhead, snapPoint, ranges: [{id, inTime, outTime, extracted}] }
+        activeClipId: null,
+        tableCam: { x: 40, y: 56, zoom: 1 },
+        muted: false,
+        playbackRate: 1,
+        isPlaying: false,
+        deck: {
+          mode: "bounds",     // "bounds" (resize clip against full source) | "slice" (work inside clip)
+          playhead: 0,
+          zoom: 1,
+          viewOffset: 0
+        },
+        demoRunning: false,
+        demoCount: 0
+      };
+
+      /* ==================== DOM ==================== */
+      const dom = {
+        fileInput: document.getElementById("fileInput"),
+        btnUpload: document.getElementById("btnUpload"),
+        btnDemo: document.getElementById("btnDemo"),
+        btnFitTable: document.getElementById("btnFitTable"),
+        upperZone: document.getElementById("upperZone"),
+        tablePane: document.getElementById("tablePane"),
+        tableWorld: document.getElementById("tableWorld"),
+        tableStats: document.getElementById("tableStats"),
+        tableEmpty: document.getElementById("tableEmpty"),
+        resizerV: document.getElementById("resizerV"),
+        playerPane: document.getElementById("playerPane"),
+        playerStage: document.getElementById("playerStage"),
+        playerTitle: document.getElementById("playerTitle"),
+        playerMeta: document.getElementById("playerMeta"),
+        playerStatusBadge: document.getElementById("playerStatusBadge"),
+        videoPool: document.getElementById("videoPool"),
+        playerEmpty: document.getElementById("playerEmpty"),
+        resizerH: document.getElementById("resizerH"),
+        reviewDeck: document.getElementById("reviewDeck"),
+        deckTitle: document.getElementById("deckTitle"),
+        tabModeSlice: document.getElementById("tabModeSlice"),
+        tabModeBounds: document.getElementById("tabModeBounds"),
+        deckScopeHint: document.getElementById("deckScopeHint"),
+        btnResetBounds: document.getElementById("btnResetBounds"),
+        btnDeckZoomOut: document.getElementById("btnDeckZoomOut"),
+        btnDeckZoomIn: document.getElementById("btnDeckZoomIn"),
+        deckZoomLbl: document.getElementById("deckZoomLbl"),
+        deckTimelineWrap: document.getElementById("deckTimelineWrap"),
+        deckEmptyOverlay: document.getElementById("deckEmptyOverlay"),
+        deckRuler: document.getElementById("deckRuler"),
+        deckRulerCanvas: document.getElementById("deckRulerCanvas"),
+        deckTrack: document.getElementById("deckTrack"),
+        deckFilmstripInner: document.getElementById("deckFilmstripInner"),
+        deckWaveCanvas: document.getElementById("deckWaveCanvas"),
+        deckRangesLayer: document.getElementById("deckRangesLayer"),
+        boundsMaskLeft: document.getElementById("boundsMaskLeft"),
+        boundsMaskRight: document.getElementById("boundsMaskRight"),
+        boundsWindow: document.getElementById("boundsWindow"),
+        boundsWindowPill: document.getElementById("boundsWindowPill"),
+        deckSnapFlag: document.getElementById("deckSnapFlag"),
+        deckPlayhead: document.getElementById("deckPlayhead"),
+        btnSnapPoint: document.getElementById("btnSnapPoint"),
+        deckScrollbar: document.getElementById("deckScrollbar"),
+        deckScrollbarThumb: document.getElementById("deckScrollbarThumb"),
+        btnToStart: document.getElementById("btnToStart"),
+        btnStepBack: document.getElementById("btnStepBack"),
+        btnStepFwd: document.getElementById("btnStepFwd"),
+        btnPlayPause: document.getElementById("btnPlayPause"),
+        btnMute: document.getElementById("btnMute"),
+        deckTimecode: document.getElementById("deckTimecode"),
+        speedPills: document.getElementById("speedPills"),
+        btnExtractAll: document.getElementById("btnExtractAll"),
+        btnClearRanges: document.getElementById("btnClearRanges"),
+        dragGhost: document.getElementById("dragGhost"),
+        dragGhostTitle: document.getElementById("dragGhostTitle"),
+        dragGhostMeta: document.getElementById("dragGhostMeta"),
+        dropOverlay: document.getElementById("dropOverlay")
+      };
+
+      /* ==================== VIDEO POOL ==================== */
+      let activeVideoMediaId = null;
+
+      function ensureVideoSlot(media) {
+        if (state.videoPool.has(media.id)) return state.videoPool.get(media.id);
+        const video = document.createElement("video");
+        video.src = media.url;
+        video.preload = "auto";
+        video.playsInline = true;
+        video.muted = state.muted;
+        video.playbackRate = state.playbackRate;
+
+        const slot = { el: video, seeking: false, pendingTime: null };
+        video.addEventListener("seeked", () => {
+          slot.seeking = false;
+          if (slot.pendingTime !== null && !state.isPlaying) flushSeek(slot);
+        });
+        dom.videoPool.appendChild(video);
+        state.videoPool.set(media.id, slot);
+        return slot;
+      }
+
+      function showVideoInPlayer(mediaId) {
+        if (activeVideoMediaId === mediaId) return;
+        for (const [id, slot] of state.videoPool.entries()) {
+          if (id === mediaId) {
+            slot.el.classList.add("active");
+          } else {
+            slot.el.classList.remove("active");
+            if (!slot.el.paused) slot.el.pause();
+          }
+        }
+        activeVideoMediaId = mediaId;
+        dom.playerEmpty.style.display = mediaId ? "none" : "block";
+      }
+
+      function flushSeek(slot) {
+        if (slot.pendingTime === null || slot.seeking) return;
+        if (slot.el.readyState < 1) {
+          slot.el.addEventListener("loadedmetadata", () => flushSeek(slot), { once: true });
+          return;
+        }
+        const target = slot.pendingTime;
+        slot.pendingTime = null;
+        if (Math.abs(slot.el.currentTime - target) < 0.01) return;
+        slot.seeking = true;
+        try { slot.el.currentTime = target; } catch { slot.seeking = false; }
+      }
+
+      function seekActiveVideo(timeSec) {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!media) return;
+        const slot = ensureVideoSlot(media);
+        showVideoInPlayer(media.id);
+        slot.pendingTime = clamp(timeSec, 0, Math.max(0, media.duration - 0.01));
+        flushSeek(slot);
+      }
+
+      /* ==================== MEDIA LOADING & DEMO ==================== */
+      function probeVideoMeta(url, fallbackDur = null) {
+        return new Promise((resolve, reject) => {
+          const v = document.createElement("video");
+          v.muted = true;
+          v.preload = "auto";
+          v.src = url;
+          const done = () => {
+            const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : (fallbackDur || 6);
+            resolve({ duration: dur, width: v.videoWidth || 1280, height: v.videoHeight || 720 });
+            v.removeAttribute("src");
+            v.load();
+          };
+          v.addEventListener("loadedmetadata", () => {
+            if (!Number.isFinite(v.duration) || v.duration === Infinity) {
+              if (fallbackDur) done();
+              else {
+                v.currentTime = 1e6;
+                v.addEventListener("timeupdate", function fix() {
+                  v.removeEventListener("timeupdate", fix);
+                  done();
+                });
+              }
+            } else done();
+          }, { once: true });
+          v.addEventListener("error", () => reject(new Error("Ошибка видео")), { once: true });
+        });
+      }
+
+      function makeFallbackWaveform() {
+        const n = 360;
+        const wf = new Float32Array(n);
+        let env = 0.25;
+        for (let i = 0; i < n; i++) {
+          const u = i / n;
+          const wave = 0.35 + 0.48 * Math.abs(Math.sin(u * 29)) * Math.abs(Math.cos(u * 7.5));
+          env = env * 0.55 + wave * 0.45;
+          wf[i] = clamp(env, 0.06, 0.92);
+        }
+        return wf;
+      }
+
+      async function extractWaveformAsync(media) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        let ctx = null;
+        try {
+          const resp = await fetch(media.url);
+          const buf = await resp.arrayBuffer();
+          ctx = new AudioCtx();
+          const audioBuf = await ctx.decodeAudioData(buf);
+          const bins = 480;
+          const peaks = new Float32Array(bins);
+          const total = audioBuf.length;
+          const stepBlock = Math.max(1, Math.floor(total / bins));
+          const chData = audioBuf.getChannelData(0);
+          let maxPeak = 0;
+          for (let i = 0; i < bins; i++) {
+            const start = i * stepBlock;
+            const end = Math.min(total, start + stepBlock);
+            const innerStep = Math.max(1, Math.floor((end - start) / 100));
+            let p = 0;
+            for (let s = start; s < end; s += innerStep) {
+              const a = Math.abs(chData[s]);
+              if (a > p) p = a;
+            }
+            peaks[i] = p;
+            if (p > maxPeak) maxPeak = p;
+          }
+          if (maxPeak > 0.005) {
+            for (let i = 0; i < bins; i++) peaks[i] = clamp(Math.pow(peaks[i] / maxPeak, 0.72), 0.03, 0.98);
+            media.waveform = peaks;
+            const active = getActiveClip();
+            if (active && active.mediaId === media.id) renderDeckWaveform();
+          }
+        } catch {
+          // Fallback waveform stays
+        } finally {
+          if (ctx) { try { await ctx.close(); } catch {} }
+        }
+      }
+
+      async function extractThumbsOnce(media) {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = "auto";
+        v.src = media.url;
+        try {
+          await new Promise((res, rej) => {
+            v.addEventListener("loadeddata", res, { once: true });
+            v.addEventListener("error", rej, { once: true });
+          });
+          const count = 12;
+          const h = 72;
+          const w = Math.max(40, Math.round(h * ((media.width || 16) / (media.height || 9))));
+          const cvs = document.createElement("canvas");
+          cvs.width = w; cvs.height = h;
+          const ctx = cvs.getContext("2d", { alpha: false });
+          const safeDur = Math.max(0.2, media.duration - 0.05);
+          const thumbs = [];
+          for (let i = 0; i < count; i++) {
+            const t = (i / (count - 1)) * safeDur;
+            await new Promise((res) => {
+              const timer = setTimeout(res, 500);
+              v.addEventListener("seeked", () => { clearTimeout(timer); res(); }, { once: true });
+              try { v.currentTime = t; } catch { clearTimeout(timer); res(); }
+            });
+            ctx.drawImage(v, 0, 0, w, h);
+            thumbs.push(cvs.toDataURL("image/jpeg", 0.68));
+          }
+          media.thumbs = thumbs;
+          for (const clip of state.clips.values()) {
+            if (clip.mediaId === media.id) renderCard(clip);
+          }
+          const active = getActiveClip();
+          if (active && active.mediaId === media.id) renderDeckFilmstrip();
+        } catch {
+          // Ignore
+        } finally {
+          v.removeAttribute("src");
+          v.load();
+        }
+      }
+
+      async function ingestVideoFile(url, name, knownDur = null) {
+        try {
+          const meta = await probeVideoMeta(url, knownDur);
+          const media = {
+            id: genId("m"),
+            name,
+            url,
+            duration: meta.duration,
+            width: meta.width,
+            height: meta.height,
+            thumbs: [],
+            waveform: makeFallbackWaveform()
+          };
+          state.mediaPool.set(media.id, media);
+          ensureVideoSlot(media);
+
+          const count = [...state.clips.values()].filter((c) => c.depth === 0).length;
+          const clip = {
+            id: genId("c"),
+            mediaId: media.id,
+            parentId: null,
+            depth: 0,
+            name,
+            x: 24 + (count % 3) * 260,
+            y: 22 + Math.floor(count / 3) * 140,
+            inTime: 0,
+            outTime: media.duration,
+            colorTag: null,
+            lastPlayhead: 0,
+            snapPoint: null,
+            ranges: []
+          };
+          state.clips.set(clip.id, clip);
+          renderCard(clip, true);
+          updateTableStats();
+          selectClip(clip.id);
+
+          extractThumbsOnce(media);
+          extractWaveformAsync(media);
+          return clip;
+        } catch {
+          toast("Не удалось открыть видеофайл", "amber");
+          return null;
+        }
+      }
+
+      async function generateDemoClip() {
+        if (state.demoRunning || typeof MediaRecorder === "undefined") return;
+        state.demoRunning = true;
+        dom.btnDemo.disabled = true;
+        dom.btnDemo.textContent = "Рендер демо…";
+
+        const dur = 12;
+        const fps = 30;
+        const W = 640, H = 360;
+        const cvs = document.createElement("canvas");
+        cvs.width = W; cvs.height = H;
+        const ctx = cvs.getContext("2d");
+
+        const scenes = [
+          { title: "СЦЕНА 1 • ОБЩИЙ ПЛАН", c1: "#111b2e", c2: "#1f3a5f", acc: "#38bdf8" },
+          { title: "СЦЕНА 2 • ДЕТАЛЬ / МАКРО", c1: "#271429", c2: "#5b1e48", acc: "#f472b6" },
+          { title: "СЦЕНА 3 • ОСНОВНОЙ ДУБЛЬ", c1: "#0f2421", c2: "#164e44", acc: "#34d399" },
+          { title: "СЦЕНА 4 • ФИНАЛ", c1: "#2a1b12", c2: "#613218", acc: "#fbbf24" }
+        ];
+
+        let audioCtx = null;
+        let stream = cvs.captureStream(fps);
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioCtx();
+          const dest = audioCtx.createMediaStreamDestination();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          gain.gain.value = 0.001;
+          osc.connect(gain);
+          gain.connect(dest);
+          osc.start();
+          const now = audioCtx.currentTime;
+          [0.5, 1.5, 3.0, 4.3, 5.2, 6.0, 7.2, 8.2, 9.0, 10.6].forEach((p, idx) => {
+            osc.frequency.setValueAtTime([261, 329, 392, 349, 440, 293, 523, 493, 392, 587][idx % 10], now + p);
+            gain.gain.setValueAtTime(0.001, now + p);
+            gain.gain.linearRampToValueAtTime(0.22, now + p + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.002, now + p + 0.52);
+          });
+          const aTrack = dest.stream.getAudioTracks()[0];
+          if (aTrack) stream = new MediaStream([...stream.getVideoTracks(), aTrack]);
+        } catch {}
+
+        const mime = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+        const chunks = [];
+        const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 1800000 } : undefined);
+        recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        const finished = new Promise((res) => { recorder.onstop = () => res(new Blob(chunks, { type: mime || "video/webm" })); });
+
+        recorder.start();
+        const t0 = performance.now();
+        await new Promise((resolve) => {
+          function frame(now) {
+            const elapsed = (now - t0) / 1000;
+            const t = Math.min(elapsed, dur);
+            const sc = scenes[Math.min(3, Math.floor(t / 3))];
+            const localP = (t % 3) / 3;
+
+            const g = ctx.createLinearGradient(0, 0, W, H);
+            g.addColorStop(0, sc.c1);
+            g.addColorStop(1, sc.c2);
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, H);
+
+            const cx = 90 + localP * (W - 180);
+            const cy = H / 2 + Math.sin(t * 2.8) * 70;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+            ctx.fillStyle = sc.acc;
+            ctx.globalAlpha = 0.25;
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = sc.acc;
+            ctx.stroke();
+
+            ctx.fillStyle = "rgba(12,12,16,0.74)";
+            ctx.beginPath();
+            ctx.roundRect(120, 108, 400, 144, 10);
+            ctx.fill();
+
+            ctx.fillStyle = sc.acc;
+            ctx.font = "600 13px monospace";
+            ctx.textAlign = "center";
+            ctx.fillText(sc.title, W / 2, 142);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "700 46px monospace";
+            ctx.fillText(fmtTC(t), W / 2, 202);
+
+            ctx.fillStyle = "rgba(255,255,255,0.58)";
+            ctx.font = "500 12px monospace";
+            ctx.fillText(`КАДР ${String(Math.floor(t * fps)).padStart(3, "0")} / ${dur * fps}`, W / 2, 232);
+
+            if (elapsed < dur) requestAnimationFrame(frame);
+            else { recorder.stop(); resolve(); }
+          }
+          requestAnimationFrame(frame);
+        });
+
+        if (audioCtx) { try { await audioCtx.close(); } catch {} }
+        const blob = await finished;
+        state.demoCount++;
+        await ingestVideoFile(URL.createObjectURL(blob), `Демо_Съёмка_0${state.demoCount}.webm`, dur);
+        toast("Готово! Потяните мышью по нижней дорожке, чтобы выделить несколько фрагментов", "green");
+
+        state.demoRunning = false;
+        dom.btnDemo.disabled = false;
+        dom.btnDemo.textContent = "✦ Демо-видео (12 сек)";
+      }
+
+      /* ==================== TABLE (SPATIAL CANVAS) ==================== */
+      function applyTableCam() {
+        const { x, y, zoom } = state.tableCam;
+        dom.tableWorld.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${zoom})`;
+        const step = clamp(24 * zoom, 12, 48);
+        dom.tablePane.style.backgroundSize = `${step}px ${step}px`;
+        dom.tablePane.style.backgroundPosition = `${x % step}px ${y % step}px`;
+      }
+
+      function clientToTableWorld(clientX, clientY) {
+        const r = dom.tablePane.getBoundingClientRect();
+        return {
+          x: Math.round((clientX - r.left - state.tableCam.x) / state.tableCam.zoom),
+          y: Math.round((clientY - r.top - state.tableCam.y) / state.tableCam.zoom)
+        };
+      }
+
+      function getSpawnPosNear(parentClip) {
+        const siblings = [...state.clips.values()].filter((c) => c.parentId === parentClip.id).length;
+        return {
+          x: Math.round(parentClip.x + 264),
+          y: Math.round(parentClip.y + siblings * 126)
+        };
+      }
+
+      function updateTableStats() {
+        const n = state.clips.size;
+        dom.tableStats.textContent = `Стол • ${n} ${n === 1 ? "клип" : n >= 2 && n <= 4 ? "клипа" : "клипов"}`;
+        dom.tableEmpty.classList.toggle("hidden", n > 0);
+      }
+
+      function isTrimmed(clip) {
+        const media = state.mediaPool.get(clip.mediaId);
+        if (!media) return false;
+        return clip.inTime > 0.03 || clip.outTime < media.duration - 0.03;
+      }
+
+      function renderCard(clip, animate = false) {
+        const media = state.mediaPool.get(clip.mediaId);
+        if (!media) return;
+        let el = document.getElementById(clip.id);
+        if (!el) {
+          el = document.createElement("div");
+          el.className = "clip-card" + (animate ? " just-spawned" : "");
+          el.id = clip.id;
+          el.innerHTML = `
+            <div class="card-header">
+              <span class="card-title"></span>
+              <span class="card-badge"></span>
+              <button class="card-del" title="Удалить со стола">×</button>
+            </div>
+            <div class="card-strip">
+              <div class="card-thumbs-track"></div>
+              <div class="card-ranges-layer"></div>
+              <div class="card-playhead-dot"></div>
+            </div>
+            <div class="card-footer">
+              <span class="card-range-txt"></span>
+              <span class="card-sub-count"></span>
+              <span class="card-dur-txt"></span>
+            </div>
+          `;
+          bindCardEvents(el, clip.id);
+          dom.tableWorld.appendChild(el);
+        }
+
+        el.style.left = `${clip.x}px`;
+        el.style.top = `${clip.y}px`;
+        el.classList.toggle("active", state.activeClipId === clip.id);
+        if (clip.colorTag) el.dataset.tag = String(clip.colorTag);
+        else delete el.dataset.tag;
+
+        el.querySelector(".card-title").textContent = clip.name;
+        const badge = el.querySelector(".card-badge");
+        if (clip.depth === 0 && !isTrimmed(clip)) {
+          badge.className = "card-badge src";
+          badge.textContent = "ИСХ";
+          badge.title = "Полный исходник";
+        } else {
+          badge.className = "card-badge frag";
+          badge.textContent = clip.depth > 1 ? `ФР×${clip.depth}` : "ФРАГМ";
+          badge.title = "Нажмите, чтобы сразу отредактировать границы этого фрагмента в исходнике";
+        }
+
+        const dur = Math.max(MIN_DUR, clip.outTime - clip.inTime);
+        el.querySelector(".card-range-txt").textContent = `${fmtTC(clip.inTime, true)}–${fmtTC(clip.outTime, true)}`;
+        const visRanges = clip.ranges.filter((r) => r.outTime > clip.inTime && r.inTime < clip.outTime);
+        el.querySelector(".card-sub-count").textContent = visRanges.length ? `${visRanges.length} фр.` : "";
+        el.querySelector(".card-dur-txt").textContent = fmtTC(dur, true);
+
+        const track = el.querySelector(".card-thumbs-track");
+        track.style.width = `${(media.duration / dur) * 100}%`;
+        track.style.left = `${-(clip.inTime / dur) * 100}%`;
+        if (media.thumbs.length && track.children.length !== media.thumbs.length) {
+          track.innerHTML = "";
+          for (const src of media.thumbs) {
+            const img = document.createElement("img");
+            img.src = src;
+            img.draggable = false;
+            track.appendChild(img);
+          }
+        }
+
+        // Mini preview of green sub-fragments on the card
+        const rLayer = el.querySelector(".card-ranges-layer");
+        rLayer.innerHTML = "";
+        for (const r of visRanges) {
+          const a = clamp(r.inTime, clip.inTime, clip.outTime);
+          const b = clamp(r.outTime, clip.inTime, clip.outTime);
+          const bar = document.createElement("div");
+          bar.className = "card-range-bar";
+          bar.style.left = `${((a - clip.inTime) / dur) * 100}%`;
+          bar.style.width = `${Math.max(1.5, ((b - a) / dur) * 100)}%`;
+          rLayer.appendChild(bar);
+        }
+
+        const phPct = clamp(((clip.lastPlayhead - clip.inTime) / dur) * 100, 0, 100);
+        el.querySelector(".card-playhead-dot").style.left = `${phPct}%`;
+      }
+
+      function bindCardEvents(el, clipId) {
+        el.querySelector(".card-del").addEventListener("mousedown", (e) => e.stopPropagation());
+        el.querySelector(".card-del").addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteClip(clipId);
+        });
+
+        // Clicking the amber "ФРАГМ" badge opens the clip directly in "Границы в исходнике" mode!
+        el.querySelector(".card-badge").addEventListener("mousedown", (e) => {
+          const clip = state.clips.get(clipId);
+          if (!clip || (clip.depth === 0 && !isTrimmed(clip))) return;
+          e.stopPropagation();
+          selectClip(clipId, "bounds");
+        });
+
+        el.querySelector(".card-title").addEventListener("dblclick", (e) => {
+          e.stopPropagation();
+          const clip = state.clips.get(clipId);
+          if (!clip) return;
+          const span = e.currentTarget;
+          const input = document.createElement("input");
+          input.className = "card-title-input";
+          input.value = clip.name;
+          span.style.display = "none";
+          span.parentElement.insertBefore(input, span);
+          input.focus();
+          input.select();
+          const commit = () => {
+            const v = input.value.trim();
+            if (v) clip.name = v;
+            input.remove();
+            span.style.display = "";
+            renderCard(clip);
+            if (state.activeClipId === clip.id) syncDeckHeader();
+          };
+          input.addEventListener("blur", commit, { once: true });
+          input.addEventListener("keydown", (ke) => {
+            if (ke.key === "Enter") input.blur();
+            if (ke.key === "Escape") { input.value = clip.name; input.blur(); }
+          });
+        });
+
+        el.addEventListener("mousedown", (e) => {
+          if (e.button !== 0 || e.target.closest("button") || e.target.tagName === "INPUT") return;
+          e.stopPropagation();
+          const clip = state.clips.get(clipId);
+          if (!clip) return;
+
+          if (state.activeClipId !== clipId) {
+            selectClip(clipId);
+          }
+
+          const startX = e.clientX, startY = e.clientY;
+          const origX = clip.x, origY = clip.y;
+
+          const onMove = (me) => {
+            if (Math.hypot(me.clientX - startX, me.clientY - startY) < 4) return;
+            clip.x = Math.round(origX + (me.clientX - startX) / state.tableCam.zoom);
+            clip.y = Math.round(origY + (me.clientY - startY) / state.tableCam.zoom);
+            el.style.left = `${clip.x}px`;
+            el.style.top = `${clip.y}px`;
+          };
+          const onUp = () => {
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+          };
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        });
+      }
+
+      function deleteClip(clipId) {
+        if (!state.clips.has(clipId)) return;
+        if (state.activeClipId === clipId) stopPlayback();
+        state.clips.delete(clipId);
+        document.getElementById(clipId)?.remove();
+        updateTableStats();
+        if (state.activeClipId === clipId) {
+          selectClip([...state.clips.keys()][0] || null, "slice");
+        }
+      }
+
+      dom.tablePane.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".clip-card") || e.target.closest(".table-pill")) return;
+        if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
+        e.preventDefault();
+        dom.tablePane.classList.add("is-panning");
+        const sx = e.clientX, sy = e.clientY;
+        const ox = state.tableCam.x, oy = state.tableCam.y;
+        const onMove = (me) => {
+          state.tableCam.x = ox + (me.clientX - sx);
+          state.tableCam.y = oy + (me.clientY - sy);
+          applyTableCam();
+        };
+        const onUp = () => {
+          dom.tablePane.classList.remove("is-panning");
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      dom.tablePane.addEventListener("contextmenu", (e) => e.preventDefault());
+
+      dom.tablePane.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const r = dom.tablePane.getBoundingClientRect();
+        const px = e.clientX - r.left, py = e.clientY - r.top;
+        const wx = (px - state.tableCam.x) / state.tableCam.zoom;
+        const wy = (py - state.tableCam.y) / state.tableCam.zoom;
+        const nextZoom = clamp(state.tableCam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), 0.35, 2.2);
+        state.tableCam.zoom = nextZoom;
+        state.tableCam.x = px - wx * nextZoom;
+        state.tableCam.y = py - wy * nextZoom;
+        applyTableCam();
+      }, { passive: false });
+
+      dom.btnFitTable.addEventListener("click", () => {
+        state.tableCam = { x: 40, y: 56, zoom: 1 };
+        applyTableCam();
+      });
+
+      /* ==================== REVIEW DECK ENGINE ==================== */
+      function getActiveClip() {
+        return state.activeClipId ? state.clips.get(state.activeClipId) || null : null;
+      }
+
+      function getDeckBaseBounds() {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!clip || !media) return { start: 0, end: 1, span: 1 };
+        if (state.deck.mode === "bounds") {
+          return { start: 0, end: media.duration, span: Math.max(MIN_DUR, media.duration) };
+        }
+        return {
+          start: clip.inTime,
+          end: clip.outTime,
+          span: Math.max(MIN_DUR, clip.outTime - clip.inTime)
+        };
+      }
+
+      function getDeckWindow() {
+        const base = getDeckBaseBounds();
+        const winDur = base.span / state.deck.zoom;
+        const maxOffset = Math.max(0, base.span - winDur);
+        state.deck.viewOffset = clamp(state.deck.viewOffset, 0, maxOffset);
+        const winStart = base.start + state.deck.viewOffset;
+        return { start: winStart, end: winStart + winDur, duration: winDur, base };
+      }
+
+      function timeToDeckX(timeSec) {
+        const w = dom.deckTrack.clientWidth || 600;
+        const win = getDeckWindow();
+        return ((timeSec - win.start) / Math.max(0.001, win.duration)) * w;
+      }
+
+      function clientXToDeckTime(clientX) {
+        const r = dom.deckTrack.getBoundingClientRect();
+        const ratio = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
+        const win = getDeckWindow();
+        return clamp(win.start + ratio * win.duration, win.base.start, win.base.end);
+      }
+
+      function setDeckMode(nextMode) {
+        const clip = getActiveClip();
+        if (!clip) return;
+        stopPlayback();
+        state.deck.mode = nextMode === "bounds" ? "bounds" : "slice";
+        state.deck.zoom = 1;
+        state.deck.viewOffset = 0;
+        if (state.deck.mode === "slice") {
+          state.deck.playhead = clamp(state.deck.playhead, clip.inTime, clip.outTime);
+        }
+        dom.reviewDeck.classList.toggle("bounds-mode", state.deck.mode === "bounds");
+        renderDeckVisuals();
+      }
+
+      function selectClip(clipId, mode = "bounds") {
+        stopPlayback();
+        const prev = getActiveClip();
+        if (prev) {
+          prev.lastPlayhead = state.deck.playhead;
+          renderCard(prev);
+        }
+
+        state.activeClipId = clipId;
+        state.deck.mode = mode === "bounds" ? "bounds" : "slice";
+        state.deck.zoom = 1;
+        state.deck.viewOffset = 0;
+        dom.reviewDeck.classList.toggle("bounds-mode", state.deck.mode === "bounds");
+
+        document.querySelectorAll(".clip-card.active").forEach((c) => c.classList.remove("active"));
+
+        const clip = getActiveClip();
+        if (!clip) {
+          dom.deckEmptyOverlay.classList.remove("hidden");
+          dom.deckPlayhead.style.display = "none";
+          dom.deckTitle.textContent = "Нет активного клипа";
+          dom.deckScopeHint.textContent = "";
+          dom.playerTitle.textContent = "Плеер";
+          dom.playerMeta.textContent = "—";
+          showVideoInPlayer(null);
+          return;
+        }
+
+        const media = state.mediaPool.get(clip.mediaId);
+        document.getElementById(clip.id)?.classList.add("active");
+        dom.deckEmptyOverlay.classList.add("hidden");
+        dom.deckPlayhead.style.display = "block";
+
+        state.deck.playhead = clamp(clip.lastPlayhead ?? clip.inTime, clip.inTime, clip.outTime);
+        showVideoInPlayer(media.id);
+        seekActiveVideo(state.deck.playhead);
+
+        renderDeckVisuals();
+      }
+
+      function syncDeckHeader() {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!clip || !media) return;
+
+        const dur = clip.outTime - clip.inTime;
+        dom.deckTitle.textContent = clip.name;
+        dom.playerTitle.textContent = clip.name;
+        dom.playerMeta.textContent = `${media.width}×${media.height} • ${fmtTC(dur, true)}`;
+
+        const isBounds = state.deck.mode === "bounds";
+        dom.tabModeSlice.classList.toggle("active-slice", !isBounds);
+        dom.tabModeBounds.classList.toggle("active-bounds", isBounds);
+
+        if (isBounds) {
+          dom.deckScopeHint.textContent = `Весь исходник (${fmtTC(media.duration, true)}) • Тяните жёлтые края`;
+          dom.btnResetBounds.style.display = isTrimmed(clip) ? "inline-flex" : "none";
+        } else {
+          const visRanges = clip.ranges.filter((r) => r.outTime > clip.inTime && r.inTime < clip.outTime);
+          dom.deckScopeHint.textContent = `${fmtTC(clip.inTime, true)} – ${fmtTC(clip.outTime, true)} • Фрагментов: ${visRanges.length}`;
+          dom.btnResetBounds.style.display = "none";
+        }
+
+        dom.deckZoomLbl.textContent = `${Math.round(state.deck.zoom * 100)}%`;
+
+        const unextracted = clip.ranges.filter((r) => !r.extracted && r.outTime > clip.inTime && r.inTime < clip.outTime);
+        const totalRanges = clip.ranges.filter((r) => r.outTime > clip.inTime && r.inTime < clip.outTime);
+        dom.btnExtractAll.disabled = isBounds || totalRanges.length === 0;
+        dom.btnExtractAll.textContent = unextracted.length > 0
+          ? `↗ Вынести (${unextracted.length})`
+          : (totalRanges.length > 0 ? `↗ Вынести все (${totalRanges.length})` : "↗ Вынести все");
+        dom.btnClearRanges.disabled = isBounds || totalRanges.length === 0;
+      }
+
+      function renderDeckFilmstrip() {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        const inner = dom.deckFilmstripInner;
+        if (!clip || !media) { inner.innerHTML = ""; return; }
+
+        if (inner.dataset.mediaId !== media.id || inner.children.length !== media.thumbs.length) {
+          inner.innerHTML = "";
+          inner.dataset.mediaId = media.id;
+          for (const src of media.thumbs) {
+            const img = document.createElement("img");
+            img.src = src;
+            img.draggable = false;
+            inner.appendChild(img);
+          }
+        }
+        const win = getDeckWindow();
+        inner.style.width = `${(media.duration / Math.max(0.01, win.duration)) * 100}%`;
+        inner.style.left = `${-(win.start / Math.max(0.01, win.duration)) * 100}%`;
+      }
+
+      function renderDeckRuler() {
+        const cvs = dom.deckRulerCanvas;
+        const w = dom.deckRuler.clientWidth || 600;
+        const h = 24;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cvs.width = Math.round(w * dpr);
+        cvs.height = Math.round(h * dpr);
+        const ctx = cvs.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const win = getDeckWindow();
+        const pps = w / Math.max(0.05, win.duration);
+        let major = 1;
+        if (pps < 6) major = 30;
+        else if (pps < 16) major = 10;
+        else if (pps < 34) major = 5;
+        else if (pps < 72) major = 2;
+        else if (pps > 180) major = 0.5;
+        const minor = major / 4;
+
+        const first = Math.floor(win.start / minor) * minor;
+        ctx.font = "500 10px ui-monospace, Menlo, monospace";
+        ctx.textBaseline = "top";
+
+        for (let t = first; t <= win.end + minor; t += minor) {
+          if (t < win.start - 0.001) continue;
+          const x = ((t - win.start) / win.duration) * w;
+          if (x < 0 || x > w) continue;
+          const rem = Math.abs(t % major);
+          const isMaj = rem < 0.01 || Math.abs(rem - major) < 0.01;
+          ctx.strokeStyle = isMaj ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.1)";
+          ctx.beginPath();
+          ctx.moveTo(Math.round(x) + 0.5, isMaj ? 11 : 17);
+          ctx.lineTo(Math.round(x) + 0.5, h);
+          ctx.stroke();
+
+          if (isMaj && x < w - 38) {
+            ctx.fillStyle = "rgba(200,200,214,0.82)";
+            ctx.fillText(fmtTC(t, true), x + 4, 3);
+          }
+        }
+      }
+
+      function renderDeckWaveform() {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!media) return;
+
+        const cvs = dom.deckWaveCanvas;
+        const w = dom.deckTrack.clientWidth || 600;
+        const h = dom.deckWaveCanvas.parentElement.clientHeight || 52;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cvs.width = Math.round(w * dpr);
+        cvs.height = Math.round(h * dpr);
+        const ctx = cvs.getContext("2d");
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const wf = media.waveform;
+        const win = getDeckWindow();
+        const cols = Math.max(30, Math.floor(w / 1.5));
+        const colW = w / cols;
+        const maxH = h - 6;
+
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i < cols; i++) {
+          const t = win.start + (i / cols) * win.duration;
+          const idx = clamp(Math.floor((t / Math.max(0.01, media.duration)) * (wf.length - 1)), 0, wf.length - 1);
+          ctx.lineTo(i * colW, h - Math.max(2, wf[idx] * maxH));
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fillStyle = "#2d7b71";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        for (let i = 0; i < cols; i++) {
+          const t = win.start + (i / cols) * win.duration;
+          const idx = clamp(Math.floor((t / Math.max(0.01, media.duration)) * (wf.length - 1)), 0, wf.length - 1);
+          ctx.lineTo(i * colW, h - Math.max(1, wf[idx] * 0.56 * maxH));
+        }
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(92, 198, 185, 0.45)";
+        ctx.fill();
+      }
+
+      function renderDeckRanges() {
+        const clip = getActiveClip();
+        dom.deckRangesLayer.innerHTML = "";
+        if (!clip) return;
+        const win = getDeckWindow();
+        const trackW = dom.deckTrack.clientWidth || 600;
+
+        for (const rng of clip.ranges) {
+          if (state.deck.mode === "slice" && (rng.outTime <= clip.inTime || rng.inTime >= clip.outTime)) continue;
+          const a = state.deck.mode === "slice" ? clamp(rng.inTime, clip.inTime, clip.outTime) : rng.inTime;
+          const b = state.deck.mode === "slice" ? clamp(rng.outTime, clip.inTime, clip.outTime) : rng.outTime;
+          if (b - a < 0.05) continue;
+
+          const lPct = ((a - win.start) / win.duration) * 100;
+          const rPct = ((b - win.start) / win.duration) * 100;
+          if (rPct < -2 || lPct > 102) continue;
+
+          const el = document.createElement("div");
+          el.className = "deck-range" + (rng.extracted ? " is-extracted" : "");
+          el.style.left = `${lPct}%`;
+          el.style.width = `${Math.max(0.5, rPct - lPct)}%`;
+          el.title = "Потяните вверх на стол, чтобы вынести фрагмент • За края — подправить границы";
+
+          const pxW = ((rPct - lPct) / 100) * trackW;
+          const lblText = rng.extracted
+            ? `✓ ${fmtTC(b - a, true)}`
+            : (pxW > 140 ? `${fmtTC(a, true)}–${fmtTC(b, true)} (${fmtTC(b - a, true)})` : fmtTC(b - a, true));
+
+          el.innerHTML = `
+            <div class="deck-range-bar">
+              ${pxW > 54 ? `<span class="deck-range-pill">${lblText}</span>` : `<span></span>`}
+              <div class="deck-range-actions">
+                <button class="range-mini-btn extract" title="Вынести этот фрагмент на стол">↗</button>
+                <button class="range-mini-btn del" title="Удалить выделение">×</button>
+              </div>
+            </div>
+            <div class="deck-range-handle left" data-side="left" title="Подвинуть начало"></div>
+            <div class="deck-range-handle right" data-side="right" title="Подвинуть конец"></div>
+          `;
+
+          // Buttons inside green range
+          const btnExt = el.querySelector(".range-mini-btn.extract");
+          const btnDel = el.querySelector(".range-mini-btn.del");
+          btnExt.addEventListener("mousedown", (e) => e.stopPropagation());
+          btnDel.addEventListener("mousedown", (e) => e.stopPropagation());
+          btnExt.addEventListener("click", (e) => {
+            e.stopPropagation();
+            extractSingleRange(clip, rng, null);
+          });
+          btnDel.addEventListener("click", (e) => {
+            e.stopPropagation();
+            clip.ranges = clip.ranges.filter((r) => r.id !== rng.id);
+            renderDeckRanges();
+            renderCard(clip);
+            syncDeckHeader();
+          });
+
+          // Resize handles on green range
+          el.querySelectorAll(".deck-range-handle").forEach((h) => {
+            h.addEventListener("mousedown", (e) => {
+              if (e.button !== 0 || state.deck.mode !== "slice") return;
+              e.stopPropagation();
+              stopPlayback();
+              const side = h.dataset.side;
+              const onMove = (me) => {
+                const t = snapDeckTime(clientXToDeckTime(me.clientX));
+                if (side === "left") {
+                  rng.inTime = clamp(t, clip.inTime, rng.outTime - MIN_DUR);
+                  jumpPlayheadTo(rng.inTime);
+                } else {
+                  rng.outTime = clamp(t, rng.inTime + MIN_DUR, clip.outTime);
+                  jumpPlayheadTo(rng.outTime);
+                }
+                rng.extracted = false;
+                renderDeckRanges();
+                renderCard(clip);
+                syncDeckHeader();
+              };
+              const onUp = () => {
+                window.removeEventListener("mousemove", onMove);
+                window.removeEventListener("mouseup", onUp);
+                clearSnapHot();
+              };
+              window.addEventListener("mousemove", onMove);
+              window.addEventListener("mouseup", onUp);
+            });
+          });
+
+          // Drag body of green range -> pull UP onto table to spawn card where dropped!
+          el.addEventListener("mousedown", (e) => {
+            if (e.button !== 0 || state.deck.mode !== "slice") return;
+            if (e.target.closest("button") || e.target.closest(".deck-range-handle")) return;
+            e.stopPropagation();
+
+            const startX = e.clientX, startY = e.clientY;
+            let draggingToTable = false;
+            let isOverTable = false;
+
+            const onMove = (me) => {
+              if (!draggingToTable && Math.hypot(me.clientX - startX, me.clientY - startY) < 6) return;
+              if (!draggingToTable) {
+                draggingToTable = true;
+                stopPlayback();
+                dom.dragGhostTitle.textContent = `${clip.name.replace(/\.[^.]+$/, "")} • фрагмент`;
+                dom.dragGhostMeta.textContent = `${fmtTC(rng.inTime, true)} – ${fmtTC(rng.outTime, true)} (${fmtTC(rng.outTime - rng.inTime, true)})`;
+                dom.dragGhost.classList.add("visible");
+              }
+
+              dom.dragGhost.style.left = `${me.clientX - 105}px`;
+              dom.dragGhost.style.top = `${me.clientY - 26}px`;
+
+              const tr = dom.tablePane.getBoundingClientRect();
+              isOverTable = me.clientX >= tr.left && me.clientX <= tr.right && me.clientY >= tr.top && me.clientY <= tr.bottom;
+              dom.tablePane.classList.toggle("drop-ready", isOverTable);
+            };
+
+            const onUp = (ue) => {
+              window.removeEventListener("mousemove", onMove);
+              window.removeEventListener("mouseup", onUp);
+              dom.dragGhost.classList.remove("visible");
+              dom.tablePane.classList.remove("drop-ready");
+
+              if (!draggingToTable) {
+                // Simple click on range -> set playhead there
+                jumpPlayheadTo(clientXToDeckTime(ue.clientX));
+                return;
+              }
+
+              if (isOverTable) {
+                const dropPos = clientToTableWorld(ue.clientX - 118, ue.clientY - 50);
+                extractSingleRange(clip, rng, dropPos);
+              }
+            };
+
+            window.addEventListener("mousemove", onMove);
+            window.addEventListener("mouseup", onUp);
+          });
+
+          dom.deckRangesLayer.appendChild(el);
+        }
+      }
+
+      function renderDeckBoundsWindow() {
+        const clip = getActiveClip();
+        if (!clip || state.deck.mode !== "bounds") {
+          dom.boundsMaskLeft.style.display = "none";
+          dom.boundsMaskRight.style.display = "none";
+          dom.boundsWindow.style.display = "none";
+          return;
+        }
+        const win = getDeckWindow();
+        const lPct = clamp(((clip.inTime - win.start) / win.duration) * 100, 0, 100);
+        const rPct = clamp(((clip.outTime - win.start) / win.duration) * 100, 0, 100);
+
+        dom.boundsMaskLeft.style.display = "block";
+        dom.boundsMaskLeft.style.left = "0%";
+        dom.boundsMaskLeft.style.width = `${lPct}%`;
+
+        dom.boundsMaskRight.style.display = "block";
+        dom.boundsMaskRight.style.left = `${rPct}%`;
+        dom.boundsMaskRight.style.width = `${100 - rPct}%`;
+
+        dom.boundsWindow.style.display = "block";
+        dom.boundsWindow.style.left = `${lPct}%`;
+        dom.boundsWindow.style.width = `${Math.max(0.5, rPct - lPct)}%`;
+        dom.boundsWindowPill.textContent = `Границы клипа: ${fmtTC(clip.inTime, true)} – ${fmtTC(clip.outTime, true)} (${fmtTC(clip.outTime - clip.inTime, true)})`;
+      }
+
+      function renderDeckScrollbar() {
+        const win = getDeckWindow();
+        const show = state.deck.zoom > 1.02;
+        dom.deckScrollbar.classList.toggle("visible", show);
+        if (show) {
+          dom.deckScrollbarThumb.style.width = `${(1 / state.deck.zoom) * 100}%`;
+          dom.deckScrollbarThumb.style.left = `${(state.deck.viewOffset / win.base.span) * 100}%`;
+        }
+      }
+
+      function updatePlayheadDOM() {
+        const clip = getActiveClip();
+        if (!clip) return;
+        const win = getDeckWindow();
+        const x = timeToDeckX(state.deck.playhead);
+        const w = dom.deckTrack.clientWidth || 600;
+        dom.deckPlayhead.style.display = (x >= -2 && x <= w + 2) ? "block" : "none";
+        dom.deckPlayhead.style.transform = `translate3d(${x}px, 0, 0)`;
+
+        const relCur = Math.max(0, state.deck.playhead - win.base.start);
+        dom.deckTimecode.innerHTML = `${fmtTC(relCur)} <span>/ ${fmtTC(win.base.span)}</span>`;
+
+        clip.lastPlayhead = state.deck.playhead;
+        updateSnapBtn();
+        const cardEl = document.getElementById(clip.id);
+        if (cardEl) {
+          const dur = Math.max(MIN_DUR, clip.outTime - clip.inTime);
+          const pct = clamp(((state.deck.playhead - clip.inTime) / dur) * 100, 0, 100);
+          cardEl.querySelector(".card-playhead-dot").style.left = `${pct}%`;
+        }
+      }
+
+      function renderDeckVisuals() {
+        syncDeckHeader();
+        renderDeckFilmstrip();
+        renderDeckRuler();
+        renderDeckWaveform();
+        renderDeckRanges();
+        renderDeckBoundsWindow();
+        renderSnapFlag();
+        renderDeckScrollbar();
+        updatePlayheadDOM();
+      }
+
+      /* ==================== PLAYBACK ENGINE ==================== */
+      let playRaf = null;
+
+      function jumpPlayheadTo(timeSec) {
+        const clip = getActiveClip();
+        if (!clip) return;
+        const base = getDeckBaseBounds();
+        const t = clamp(timeSec, base.start, base.end);
+        state.deck.playhead = t;
+
+        const win = getDeckWindow();
+        if (t < win.start || t > win.end) {
+          state.deck.viewOffset = clamp((t - base.start) - win.duration * 0.35, 0, Math.max(0, base.span - win.duration));
+          renderDeckVisuals();
+        } else {
+          updatePlayheadDOM();
+        }
+
+        if (state.isPlaying) {
+          const slot = state.videoPool.get(clip.mediaId);
+          if (slot) slot.el.currentTime = t;
+        } else {
+          seekActiveVideo(t);
+        }
+      }
+
+      function startPlayback() {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!clip || !media) return;
+
+        const base = getDeckBaseBounds();
+        if (state.deck.playhead >= base.end - 0.04) state.deck.playhead = base.start;
+
+        const slot = ensureVideoSlot(media);
+        showVideoInPlayer(media.id);
+        slot.pendingTime = null;
+        slot.el.muted = state.muted;
+        slot.el.playbackRate = state.playbackRate;
+        slot.el.currentTime = state.deck.playhead;
+
+        state.isPlaying = true;
+        dom.btnPlayPause.textContent = "⏸";
+        dom.playerStatusBadge.textContent = `PLAY ${state.playbackRate}×`;
+        dom.playerStatusBadge.classList.add("visible");
+
+        const p = slot.el.play();
+        if (p && p.catch) {
+          p.catch(() => {
+            state.muted = true;
+            slot.el.muted = true;
+            dom.btnMute.textContent = "🔇";
+            slot.el.play().catch(() => {});
+          });
+        }
+
+        const tick = () => {
+          if (!state.isPlaying) return;
+          const t = slot.el.currentTime;
+          const b = getDeckBaseBounds();
+          if (t >= b.end - 0.02 || slot.el.ended) {
+            state.deck.playhead = b.end;
+            updatePlayheadDOM();
+            stopPlayback();
+            return;
+          }
+          state.deck.playhead = clamp(t, b.start, b.end);
+
+          const win = getDeckWindow();
+          if (state.deck.zoom > 1.02 && state.deck.playhead > win.end - win.duration * 0.08) {
+            state.deck.viewOffset = clamp(state.deck.viewOffset + win.duration * 0.65, 0, Math.max(0, b.span - win.duration));
+            renderDeckVisuals();
+          } else {
+            updatePlayheadDOM();
+          }
+          playRaf = requestAnimationFrame(tick);
+        };
+        playRaf = requestAnimationFrame(tick);
+      }
+
+      function stopPlayback() {
+        if (playRaf) { cancelAnimationFrame(playRaf); playRaf = null; }
+        state.isPlaying = false;
+        for (const slot of state.videoPool.values()) {
+          if (!slot.el.paused) slot.el.pause();
+        }
+        dom.btnPlayPause.textContent = "▶";
+        dom.playerStatusBadge.classList.remove("visible");
+      }
+
+      function togglePlayback() {
+        if (state.isPlaying) stopPlayback();
+        else startPlayback();
+      }
+
+      function setPlaybackRate(rate) {
+        state.playbackRate = rate;
+        for (const slot of state.videoPool.values()) slot.el.playbackRate = rate;
+        dom.speedPills.querySelectorAll(".speed-pill").forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.rate) === rate);
+        });
+        if (state.isPlaying) dom.playerStatusBadge.textContent = `PLAY ${rate}×`;
+      }
+
+      /* ==================== SNAP POINT (ВХОД) & FRAGMENT EXTRACTION ==================== */
+      function toggleSnapPoint() {
+        const clip = getActiveClip();
+        if (!clip) return;
+        if (clip.snapPoint != null && Math.abs(clip.snapPoint - state.deck.playhead) < 0.05) {
+          clip.snapPoint = null;
+          toast("Точка-магнит снята", "amber");
+        } else {
+          clip.snapPoint = state.deck.playhead;
+          toast(`Точка ВХОД: ${fmtTC(clip.snapPoint, true)} — края выделений к ней примагнитятся`, "green");
+        }
+        renderSnapFlag();
+        updateSnapBtn();
+      }
+
+      function updateSnapBtn() {
+        const clip = getActiveClip();
+        const near = clip && clip.snapPoint != null && Math.abs(clip.snapPoint - state.deck.playhead) < 0.05;
+        const want = near ? "✕" : "Вход";
+        if (dom.btnSnapPoint.textContent !== want) dom.btnSnapPoint.textContent = want;
+        dom.btnSnapPoint.title = near
+          ? "Убрать точку-магнит"
+          : "Поставить точку-магнит на позиции иглы — края выделений будут к ней примагничиваться (M)";
+      }
+
+      function renderSnapFlag() {
+        const clip = getActiveClip();
+        if (!clip || clip.snapPoint == null) {
+          dom.deckSnapFlag.style.display = "none";
+          return;
+        }
+        const win = getDeckWindow();
+        const w = dom.deckTrack.clientWidth || 600;
+        const x = ((clip.snapPoint - win.start) / win.duration) * w;
+        if (x < -30 || x > w + 30) {
+          dom.deckSnapFlag.style.display = "none";
+          return;
+        }
+        dom.deckSnapFlag.style.display = "block";
+        dom.deckSnapFlag.style.transform = `translate3d(${x}px, 0, 0)`;
+        dom.deckSnapFlag.querySelector(".snap-flag-chip").textContent = `ВХОД ${fmtTC(clip.snapPoint, true)}`;
+      }
+
+      function snapDeckTime(t) {
+        const clip = getActiveClip();
+        if (!clip || clip.snapPoint == null) return t;
+        const win = getDeckWindow();
+        const w = dom.deckTrack.clientWidth || 600;
+        const radius = Math.max(0.03, (12 / Math.max(1, w)) * win.duration);
+        if (Math.abs(t - clip.snapPoint) <= radius) {
+          dom.deckSnapFlag.classList.add("hot");
+          return clip.snapPoint;
+        }
+        return t;
+      }
+
+      function clearSnapHot() {
+        dom.deckSnapFlag.classList.remove("hot");
+      }
+
+      function extractSingleRange(parent, rng, dropWorldPos = null) {
+        const a = clamp(rng.inTime, parent.inTime, parent.outTime);
+        const b = clamp(rng.outTime, parent.inTime, parent.outTime);
+        if (b - a < MIN_DUR) return null;
+
+        const pos = dropWorldPos || getSpawnPosNear(parent);
+        const childNum = [...state.clips.values()].filter((c) => c.parentId === parent.id).length + 1;
+        const baseName = parent.name.replace(/\.[^.]+$/, "");
+
+        const child = {
+          id: genId("c"),
+          mediaId: parent.mediaId,
+          parentId: parent.id,
+          depth: parent.depth + 1,
+          name: `${baseName} • фр.${childNum}`,
+          x: pos.x,
+          y: pos.y,
+          inTime: a,
+          outTime: b,
+          colorTag: parent.colorTag,
+          lastPlayhead: a,
+          snapPoint: null,
+          ranges: []
+        };
+
+        rng.extracted = true;
+        state.clips.set(child.id, child);
+        renderCard(child, true);
+        renderCard(parent);
+        renderDeckRanges();
+        syncDeckHeader();
+        updateTableStats();
+        toast(`Фрагмент вынесен на стол (${fmtTC(b - a, true)})`, "green");
+        return child;
+      }
+
+      /* ==================== MOUSE-FIRST DECK INTERACTIONS ==================== */
+      // 1) Ruler -> Always scrub playhead
+      dom.deckRuler.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || !getActiveClip()) return;
+        const wasPlaying = state.isPlaying;
+        if (wasPlaying) stopPlayback();
+        jumpPlayheadTo(clientXToDeckTime(e.clientX));
+        const onMove = (me) => jumpPlayheadTo(clientXToDeckTime(me.clientX));
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          if (wasPlaying) startPlayback();
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      // 2) Main Track -> Click sets playhead; Drag paints a NEW green fragment!
+      dom.deckTrack.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest(".deck-range") || e.target.closest(".bounds-window") || e.target.closest(".snap-flag-chip")) return;
+        const clip = getActiveClip();
+        if (!clip) return;
+
+        const startX = e.clientX;
+        const startTime = snapDeckTime(clientXToDeckTime(e.clientX));
+
+        // In "bounds" mode, clicking outside amber window just scrubs playhead
+        if (state.deck.mode === "bounds") {
+          stopPlayback();
+          jumpPlayheadTo(startTime);
+          const onMove = (me) => jumpPlayheadTo(clientXToDeckTime(me.clientX));
+          const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+          return;
+        }
+
+        // In "slice" mode: drag creates a brand new green fragment (can create MANY!)
+        let createdRange = null;
+        const onMove = (me) => {
+          if (!createdRange && Math.abs(me.clientX - startX) < 6) return;
+          if (!createdRange) {
+            stopPlayback();
+            createdRange = { id: genId("r"), inTime: startTime, outTime: startTime, extracted: false };
+            clip.ranges.push(createdRange);
+          }
+          const curT = snapDeckTime(clamp(clientXToDeckTime(me.clientX), clip.inTime, clip.outTime));
+          createdRange.inTime = Math.min(startTime, curT);
+          createdRange.outTime = Math.max(startTime, curT);
+          jumpPlayheadTo(curT);
+          renderDeckRanges();
+          renderCard(clip);
+          syncDeckHeader();
+        };
+
+        const onUp = (ue) => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          clearSnapHot();
+          if (!createdRange) {
+            jumpPlayheadTo(clientXToDeckTime(ue.clientX));
+            return;
+          }
+          if (createdRange.outTime - createdRange.inTime < MIN_DUR) {
+            clip.ranges = clip.ranges.filter((r) => r.id !== createdRange.id);
+          } else {
+            clip.ranges.sort((a, b) => a.inTime - b.inTime);
+          }
+          renderDeckRanges();
+          renderCard(clip);
+          syncDeckHeader();
+        };
+
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      // 4) Amber Outer Bounds Editor: drag left/right edges OR drag whole amber window (slip)
+      dom.boundsWindow.querySelectorAll(".bounds-handle").forEach((handle) => {
+        handle.addEventListener("mousedown", (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          const clip = getActiveClip();
+          const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+          if (!clip || !media) return;
+          stopPlayback();
+          const side = handle.dataset.boundsHandle;
+          const onMove = (me) => {
+            const t = snapDeckTime(clientXToDeckTime(me.clientX));
+            if (side === "left") {
+              clip.inTime = clamp(t, 0, clip.outTime - MIN_DUR);
+              jumpPlayheadTo(clip.inTime);
+            } else {
+              clip.outTime = clamp(t, clip.inTime + MIN_DUR, media.duration);
+              jumpPlayheadTo(clip.outTime);
+            }
+            renderDeckBoundsWindow();
+            renderCard(clip);
+            syncDeckHeader();
+          };
+          const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); clearSnapHot(); };
+          window.addEventListener("mousemove", onMove);
+          window.addEventListener("mouseup", onUp);
+        });
+      });
+
+      dom.boundsWindow.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || e.target.closest(".bounds-handle")) return;
+        e.stopPropagation();
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!clip || !media) return;
+        stopPlayback();
+        const startT = clientXToDeckTime(e.clientX);
+        const origIn = clip.inTime;
+        const dur = clip.outTime - clip.inTime;
+        const onMove = (me) => {
+          const dt = clientXToDeckTime(me.clientX) - startT;
+          clip.inTime = clamp(origIn + dt, 0, Math.max(0, media.duration - dur));
+          clip.outTime = clip.inTime + dur;
+          jumpPlayheadTo(clip.inTime);
+          renderDeckBoundsWindow();
+          renderCard(clip);
+          syncDeckHeader();
+        };
+        const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      // Deck Zoom (wheel) & Scrollbar
+      function zoomDeck(factor, anchorClientX = null) {
+        if (!getActiveClip()) return;
+        const winBefore = getDeckWindow();
+        const r = dom.deckTrack.getBoundingClientRect();
+        const ratio = anchorClientX !== null ? clamp((anchorClientX - r.left) / Math.max(1, r.width), 0, 1) : 0.5;
+        const anchorTime = winBefore.start + ratio * winBefore.duration;
+        state.deck.zoom = clamp(state.deck.zoom * factor, 1, 14);
+        const newWinDur = winBefore.base.span / state.deck.zoom;
+        state.deck.viewOffset = clamp((anchorTime - winBefore.base.start) - ratio * newWinDur, 0, Math.max(0, winBefore.base.span - newWinDur));
+        renderDeckVisuals();
+      }
+
+      dom.deckTimelineWrap.addEventListener("wheel", (e) => {
+        if (!getActiveClip()) return;
+        e.preventDefault();
+        if (e.shiftKey && state.deck.zoom > 1) {
+          const win = getDeckWindow();
+          state.deck.viewOffset = clamp(state.deck.viewOffset + (e.deltaY > 0 ? 1 : -1) * win.duration * 0.18, 0, Math.max(0, win.base.span - win.duration));
+          renderDeckVisuals();
+        } else {
+          zoomDeck(e.deltaY < 0 ? 1.25 : 0.8, e.clientX);
+        }
+      }, { passive: false });
+
+      dom.deckScrollbar.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        const move = (ev) => {
+          const r = dom.deckScrollbar.getBoundingClientRect();
+          const ratio = clamp((ev.clientX - r.left) / Math.max(1, r.width), 0, 1);
+          const win = getDeckWindow();
+          state.deck.viewOffset = clamp(ratio * win.base.span - win.duration * 0.5, 0, Math.max(0, win.base.span - win.duration));
+          renderDeckVisuals();
+        };
+        move(e);
+        const onUp = () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", onUp); };
+        window.addEventListener("mousemove", move);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      /* ==================== PANEL RESIZERS ==================== */
+      dom.resizerV.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        dom.resizerV.classList.add("dragging");
+        const onMove = (me) => {
+          const totalW = dom.upperZone.clientWidth;
+          dom.playerPane.style.width = `${clamp(totalW - me.clientX, 280, totalW - 280)}px`;
+        };
+        const onUp = () => {
+          dom.resizerV.classList.remove("dragging");
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      dom.resizerH.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        dom.resizerH.classList.add("dragging");
+        const onMove = (me) => {
+          dom.reviewDeck.style.height = `${clamp(window.innerHeight - me.clientY, 215, window.innerHeight - 240)}px`;
+          renderDeckVisuals();
+        };
+        const onUp = () => {
+          dom.resizerH.classList.remove("dragging");
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+        };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+
+      new ResizeObserver(() => { if (getActiveClip()) renderDeckVisuals(); }).observe(dom.deckTrack);
+
+      /* ==================== CONTROLS, DROP & OPTIONAL KEYS ==================== */
+      dom.btnUpload.addEventListener("click", () => dom.fileInput.click());
+      dom.btnDemo.addEventListener("click", generateDemoClip);
+      dom.playerStage.addEventListener("click", () => { if (getActiveClip()) togglePlayback(); });
+
+      dom.tabModeSlice.addEventListener("click", () => setDeckMode("slice"));
+      dom.tabModeBounds.addEventListener("click", () => setDeckMode("bounds"));
+
+      dom.btnResetBounds.addEventListener("click", () => {
+        const clip = getActiveClip();
+        const media = clip ? state.mediaPool.get(clip.mediaId) : null;
+        if (!clip || !media) return;
+        clip.inTime = 0;
+        clip.outTime = media.duration;
+        renderDeckVisuals();
+        renderCard(clip);
+        toast("Границы сброшены на весь исходник", "amber");
+      });
+
+      dom.btnDeckZoomIn.addEventListener("click", () => zoomDeck(1.4));
+      dom.btnDeckZoomOut.addEventListener("click", () => zoomDeck(1 / 1.4));
+
+      dom.btnPlayPause.addEventListener("click", togglePlayback);
+      dom.btnToStart.addEventListener("click", () => jumpPlayheadTo(getDeckBaseBounds().start));
+      dom.btnStepBack.addEventListener("click", () => jumpPlayheadTo(state.deck.playhead - FRAME_STEP));
+      dom.btnStepFwd.addEventListener("click", () => jumpPlayheadTo(state.deck.playhead + FRAME_STEP));
+
+      dom.btnSnapPoint.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleSnapPoint();
+      });
+
+      dom.deckSnapFlag.querySelector(".snap-flag-chip").addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const clip = getActiveClip();
+        if (!clip) return;
+        clip.snapPoint = null;
+        renderSnapFlag();
+        updateSnapBtn();
+        toast("Точка-магнит снята", "amber");
+      });
+
+      dom.btnMute.addEventListener("click", () => {
+        state.muted = !state.muted;
+        for (const s of state.videoPool.values()) s.el.muted = state.muted;
+        dom.btnMute.textContent = state.muted ? "🔇" : "🔊";
+      });
+
+      dom.speedPills.querySelectorAll(".speed-pill").forEach((b) => {
+        b.addEventListener("click", () => setPlaybackRate(Number(b.dataset.rate)));
+      });
+
+      dom.btnExtractAll.addEventListener("click", () => {
+        const clip = getActiveClip();
+        if (!clip) return;
+        const targets = clip.ranges.filter((r) => !r.extracted && r.outTime > clip.inTime && r.inTime < clip.outTime);
+        const list = targets.length > 0
+          ? targets
+          : clip.ranges.filter((r) => r.outTime > clip.inTime && r.inTime < clip.outTime);
+        list.forEach((rng) => extractSingleRange(clip, rng, null));
+      });
+
+      dom.btnClearRanges.addEventListener("click", () => {
+        const clip = getActiveClip();
+        if (!clip) return;
+        clip.ranges = [];
+        renderDeckRanges();
+        renderCard(clip);
+        syncDeckHeader();
+      });
+
+      dom.fileInput.addEventListener("change", async (e) => {
+        const files = [...(e.target.files || [])];
+        dom.fileInput.value = "";
+        for (const f of files) await ingestVideoFile(URL.createObjectURL(f), f.name);
+      });
+
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        e.preventDefault();
+        dragDepth++;
+        dom.dropOverlay.classList.add("visible");
+      });
+      window.addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
+      window.addEventListener("dragleave", (e) => {
+        if (!e.dataTransfer?.types.includes("Files")) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dom.dropOverlay.classList.remove("visible");
+      });
+      window.addEventListener("drop", async (e) => {
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        dragDepth = 0;
+        dom.dropOverlay.classList.remove("visible");
+        const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name));
+        for (const f of files) await ingestVideoFile(URL.createObjectURL(f), f.name);
+      });
+
+      // Space & Delete kept as unobtrusive bonus
+      window.addEventListener("keydown", (e) => {
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+        if (e.code === "Space") { e.preventDefault(); togglePlayback(); }
+        else if (e.code === "KeyM") { e.preventDefault(); toggleSnapPoint(); }
+        else if (e.code === "Delete" || e.code === "Backspace") {
+          const clip = getActiveClip();
+          if (clip) { e.preventDefault(); deleteClip(clip.id); }
+        } else {
+          const dig = /^Digit([0-6])$/.exec(e.code);
+          const clip = getActiveClip();
+          if (dig && !e.shiftKey && clip) {
+            const n = Number(dig[1]);
+            clip.colorTag = n === 0 ? null : n;
+            renderCard(clip);
+          }
+        }
+      });
+
+      applyTableCam();
+    })();
+  </script>
+</body>
+</html>
