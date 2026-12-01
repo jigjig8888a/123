@@ -671,7 +671,7 @@
 
     /* 1) Ruler Row — always scrubs playhead */
     .deck-ruler {
-      height: 24px;
+      height: 40px;
       flex-shrink: 0;
       background: #1b1b22;
       border-bottom: 1px solid var(--border-subtle);
@@ -908,8 +908,15 @@
     }
     .bounds-handle:hover::before { width: 7px; background: #fde68a; }
 
-    /* Snap Point (Вход) — magnetic flag on the track */
-    .deck-snap-flag {
+    /* Markers — magnetic flags on the track */
+    .deck-markers {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    .deck-marker {
       position: absolute;
       top: 0;
       bottom: 0;
@@ -918,35 +925,45 @@
       margin-left: -1px;
       background: var(--accent-playhead);
       opacity: 0.9;
-      z-index: 30;
-      pointer-events: none;
       will-change: transform;
     }
 
-    .snap-flag-chip {
+    .deck-marker-dot {
       position: absolute;
-      top: 3px;
+      top: 4px;
       left: 1px;
       transform: translateX(-50%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
       background: rgba(14, 14, 18, 0.94);
       border: 1px solid var(--accent-playhead);
       color: #fff;
-      font-family: var(--font-mono);
-      font-size: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
       font-weight: 600;
-      padding: 1.5px 5px;
-      border-radius: 4px;
-      white-space: nowrap;
+      line-height: 1;
       pointer-events: auto;
       cursor: pointer;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.1s ease;
     }
 
-    .deck-snap-flag.hot {
+    .deck-marker-dot::after { content: "+"; }
+
+    .deck-marker-dot:hover {
+      background: var(--accent-playhead);
+      transform: translateX(-50%) scale(1.12);
+    }
+    .deck-marker-dot:hover::after { content: "\2715"; }
+
+    .deck-marker.hot {
       background: var(--accent-green);
       box-shadow: 0 0 8px var(--accent-green);
     }
-    .deck-snap-flag.hot .snap-flag-chip {
+    .deck-marker.hot .deck-marker-dot {
       border-color: var(--accent-green);
       color: var(--accent-green-text);
     }
@@ -978,24 +995,32 @@
 
     .playhead-in-btn {
       position: absolute;
-      top: 15px;
+      top: 16px;
       left: 1px;
       transform: translateX(-50%);
-      height: 17px;
-      padding: 0 7px;
-      border-radius: 4px;
+      width: 24px;
+      height: 16px;
+      padding: 0;
+      border-radius: 999px;
       background: rgba(14, 14, 18, 0.92);
       border: 1px solid var(--accent-playhead);
       color: #fff;
-      font-size: 9.5px;
+      font-size: 12px;
       font-weight: 600;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       white-space: nowrap;
       pointer-events: auto;
       cursor: pointer;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-      transition: background 0.1s ease, border-color 0.1s ease;
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.1s ease;
     }
-    .playhead-in-btn:hover { background: var(--accent-playhead); }
+    .playhead-in-btn:hover {
+      background: var(--accent-playhead);
+      transform: translateX(-50%) scale(1.12);
+    }
 
     /* Scrollbar when zoomed in */
     .deck-scrollbar {
@@ -1260,10 +1285,8 @@
           <!-- Multiple Green Sub-Fragments -->
           <div class="deck-ranges-layer" id="deckRangesLayer"></div>
 
-          <!-- Snap Point flag (Вход) -->
-          <div class="deck-snap-flag" id="deckSnapFlag" style="display:none">
-            <span class="snap-flag-chip"></span>
-          </div>
+          <!-- Magnetic markers layer -->
+          <div class="deck-markers" id="deckMarkers"></div>
 
           <!-- Amber Outer Bounds Editor -->
           <div class="bounds-mask" id="boundsMaskLeft"></div>
@@ -1277,7 +1300,7 @@
 
         <!-- Red Playhead Needle with Вход button -->
         <div class="deck-playhead" id="deckPlayhead" style="display:none">
-          <button class="playhead-in-btn" id="btnSnapPoint" type="button">Вход</button>
+          <button class="playhead-in-btn" id="btnSnapPoint" type="button" title="Поставить маркер на позиции иглы — края выделений будут к нему примагничиваться (M)">+</button>
         </div>
 
         <!-- Zoom Scrollbar -->
@@ -1344,7 +1367,7 @@
       const state = {
         mediaPool: new Map(), // mediaId -> { id, name, url, duration, width, height, thumbs, waveform }
         videoPool: new Map(), // mediaId -> { el, seeking, pendingTime }
-        clips: new Map(),     // clipId  -> { id, mediaId, parentId, depth, name, x, y, inTime, outTime, colorTag, lastPlayhead, snapPoint, ranges: [{id, inTime, outTime, extracted}] }
+        clips: new Map(),     // clipId  -> { id, mediaId, parentId, depth, name, x, y, inTime, outTime, colorTag, lastPlayhead, markers: [], ranges: [{id, inTime, outTime, extracted}] }
         activeClipId: null,
         tableCam: { x: 40, y: 56, zoom: 1 },
         muted: false,
@@ -1401,7 +1424,7 @@
         boundsMaskRight: document.getElementById("boundsMaskRight"),
         boundsWindow: document.getElementById("boundsWindow"),
         boundsWindowPill: document.getElementById("boundsWindowPill"),
-        deckSnapFlag: document.getElementById("deckSnapFlag"),
+        deckMarkers: document.getElementById("deckMarkers"),
         deckPlayhead: document.getElementById("deckPlayhead"),
         btnSnapPoint: document.getElementById("btnSnapPoint"),
         deckScrollbar: document.getElementById("deckScrollbar"),
@@ -1634,7 +1657,7 @@
             outTime: media.duration,
             colorTag: null,
             lastPlayhead: 0,
-            snapPoint: null,
+            markers: [],
             ranges: []
           };
           state.clips.set(clip.id, clip);
@@ -2159,7 +2182,7 @@
       function renderDeckRuler() {
         const cvs = dom.deckRulerCanvas;
         const w = dom.deckRuler.clientWidth || 600;
-        const h = 24;
+        const h = dom.deckRuler.clientHeight || 40;
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         cvs.width = Math.round(w * dpr);
         cvs.height = Math.round(h * dpr);
@@ -2178,8 +2201,10 @@
         const minor = major / 4;
 
         const first = Math.floor(win.start / minor) * minor;
-        ctx.font = "500 10px ui-monospace, Menlo, monospace";
+        ctx.font = "500 11px ui-monospace, Menlo, monospace";
         ctx.textBaseline = "top";
+        const majTop = h - 18;
+        const minTop = h - 11;
 
         for (let t = first; t <= win.end + minor; t += minor) {
           if (t < win.start - 0.001) continue;
@@ -2189,13 +2214,13 @@
           const isMaj = rem < 0.01 || Math.abs(rem - major) < 0.01;
           ctx.strokeStyle = isMaj ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.1)";
           ctx.beginPath();
-          ctx.moveTo(Math.round(x) + 0.5, isMaj ? 11 : 17);
+          ctx.moveTo(Math.round(x) + 0.5, isMaj ? majTop : minTop);
           ctx.lineTo(Math.round(x) + 0.5, h);
           ctx.stroke();
 
-          if (isMaj && x < w - 38) {
+          if (isMaj && x < w - 44) {
             ctx.fillStyle = "rgba(200,200,214,0.82)";
-            ctx.fillText(fmtTC(t, true), x + 4, 3);
+            ctx.fillText(fmtTC(t, true), x + 4, 4);
           }
         }
       }
@@ -2437,7 +2462,6 @@
         dom.deckTimecode.innerHTML = `${fmtTC(relCur)} <span>/ ${fmtTC(win.base.span)}</span>`;
 
         clip.lastPlayhead = state.deck.playhead;
-        updateSnapBtn();
         const cardEl = document.getElementById(clip.id);
         if (cardEl) {
           const dur = Math.max(MIN_DUR, clip.outTime - clip.inTime);
@@ -2453,7 +2477,7 @@
         renderDeckWaveform();
         renderDeckRanges();
         renderDeckBoundsWindow();
-        renderSnapFlag();
+        renderMarkers();
         renderDeckScrollbar();
         updatePlayheadDOM();
       }
@@ -2562,64 +2586,95 @@
         if (state.isPlaying) dom.playerStatusBadge.textContent = `PLAY ${rate}×`;
       }
 
-      /* ==================== SNAP POINT (ВХОД) & FRAGMENT EXTRACTION ==================== */
-      function toggleSnapPoint() {
+      /* ==================== MARKERS & FRAGMENT EXTRACTION ==================== */
+      const markerEls = new Map();
+
+      function addMarkerAtPlayhead() {
         const clip = getActiveClip();
         if (!clip) return;
-        if (clip.snapPoint != null && Math.abs(clip.snapPoint - state.deck.playhead) < 0.05) {
-          clip.snapPoint = null;
-          toast("Точка-магнит снята", "amber");
-        } else {
-          clip.snapPoint = state.deck.playhead;
-          toast(`Точка ВХОД: ${fmtTC(clip.snapPoint, true)} — края выделений к ней примагнитятся`, "green");
-        }
-        renderSnapFlag();
-        updateSnapBtn();
-      }
-
-      function updateSnapBtn() {
-        const clip = getActiveClip();
-        const near = clip && clip.snapPoint != null && Math.abs(clip.snapPoint - state.deck.playhead) < 0.05;
-        const want = near ? "✕" : "Вход";
-        if (dom.btnSnapPoint.textContent !== want) dom.btnSnapPoint.textContent = want;
-        dom.btnSnapPoint.title = near
-          ? "Убрать точку-магнит"
-          : "Поставить точку-магнит на позиции иглы — края выделений будут к ней примагничиваться (M)";
-      }
-
-      function renderSnapFlag() {
-        const clip = getActiveClip();
-        if (!clip || clip.snapPoint == null) {
-          dom.deckSnapFlag.style.display = "none";
+        const existing = clip.markers.find((m) => Math.abs(m.time - state.deck.playhead) < 0.05);
+        if (existing) {
+          toast(`Маркер на ${fmtTC(existing.time, true)} уже стоит`, "amber");
           return;
         }
+        clip.markers.push({ id: genId("m"), time: state.deck.playhead });
+        clip.markers.sort((a, b) => a.time - b.time);
+        renderMarkers();
+        toast(`Маркер: ${fmtTC(state.deck.playhead, true)} — края выделений к нему примагнитятся`, "green");
+      }
+
+      function removeMarker(clip, markerId) {
+        const before = clip.markers.length;
+        clip.markers = clip.markers.filter((m) => m.id !== markerId);
+        if (clip.markers.length !== before) {
+          renderMarkers();
+          toast("Маркер удалён", "amber");
+        }
+      }
+
+      function markerPos(time) {
         const win = getDeckWindow();
         const w = dom.deckTrack.clientWidth || 600;
-        const x = ((clip.snapPoint - win.start) / win.duration) * w;
-        if (x < -30 || x > w + 30) {
-          dom.deckSnapFlag.style.display = "none";
-          return;
+        return ((time - win.start) / win.duration) * w;
+      }
+
+      function renderMarkers() {
+        const clip = getActiveClip();
+        const markers = clip ? clip.markers : [];
+        const alive = new Set();
+        for (const m of markers) {
+          const x = markerPos(m.time);
+          const w = dom.deckTrack.clientWidth || 600;
+          if (x < -30 || x > w + 30) continue;
+          alive.add(m.id);
+          let el = markerEls.get(m.id);
+          if (!el) {
+            el = document.createElement("div");
+            el.className = "deck-marker";
+            el.dataset.markerId = m.id;
+            const dot = document.createElement("div");
+            dot.className = "deck-marker-dot";
+            el.appendChild(dot);
+            dom.deckMarkers.appendChild(el);
+            markerEls.set(m.id, el);
+          }
+          el.style.display = "block";
+          el.style.transform = `translate3d(${x}px, 0, 0)`;
+          el.title = `Маркер ${fmtTC(m.time, true)} — наведите и нажмите ✕, чтобы удалить`;
         }
-        dom.deckSnapFlag.style.display = "block";
-        dom.deckSnapFlag.style.transform = `translate3d(${x}px, 0, 0)`;
-        dom.deckSnapFlag.querySelector(".snap-flag-chip").textContent = `ВХОД ${fmtTC(clip.snapPoint, true)}`;
+        for (const [id, el] of markerEls) {
+          if (!alive.has(id)) {
+            el.remove();
+            markerEls.delete(id);
+          }
+        }
       }
 
       function snapDeckTime(t) {
         const clip = getActiveClip();
-        if (!clip || clip.snapPoint == null) return t;
+        if (!clip || clip.markers.length === 0) return t;
         const win = getDeckWindow();
         const w = dom.deckTrack.clientWidth || 600;
         const radius = Math.max(0.03, (12 / Math.max(1, w)) * win.duration);
-        if (Math.abs(t - clip.snapPoint) <= radius) {
-          dom.deckSnapFlag.classList.add("hot");
-          return clip.snapPoint;
+        let best = null;
+        let bestDist = Infinity;
+        for (const m of clip.markers) {
+          const d = Math.abs(t - m.time);
+          if (d < bestDist) {
+            bestDist = d;
+            best = m;
+          }
+        }
+        if (best && bestDist <= radius) {
+          const el = markerEls.get(best.id);
+          if (el) el.classList.add("hot");
+          return best.time;
         }
         return t;
       }
 
       function clearSnapHot() {
-        dom.deckSnapFlag.classList.remove("hot");
+        for (const el of markerEls.values()) el.classList.remove("hot");
       }
 
       function extractSingleRange(parent, rng, dropWorldPos = null) {
@@ -2643,7 +2698,7 @@
           outTime: b,
           colorTag: parent.colorTag,
           lastPlayhead: a,
-          snapPoint: null,
+          markers: [],
           ranges: []
         };
 
@@ -2678,7 +2733,7 @@
       // 2) Main Track -> Click sets playhead; Drag paints a NEW green fragment!
       dom.deckTrack.addEventListener("mousedown", (e) => {
         if (e.button !== 0) return;
-        if (e.target.closest(".deck-range") || e.target.closest(".bounds-window") || e.target.closest(".snap-flag-chip")) return;
+        if (e.target.closest(".deck-range") || e.target.closest(".bounds-window") || e.target.closest(".deck-marker-dot")) return;
         const clip = getActiveClip();
         if (!clip) return;
 
@@ -2893,18 +2948,21 @@
 
       dom.btnSnapPoint.addEventListener("click", (e) => {
         e.stopPropagation();
-        toggleSnapPoint();
+        addMarkerAtPlayhead();
       });
 
-      dom.deckSnapFlag.querySelector(".snap-flag-chip").addEventListener("contextmenu", (e) => {
-        e.preventDefault();
+      dom.deckMarkers.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".deck-marker-dot")) e.stopPropagation();
+      });
+
+      dom.deckMarkers.addEventListener("click", (e) => {
+        const dot = e.target.closest(".deck-marker-dot");
+        if (!dot) return;
         e.stopPropagation();
         const clip = getActiveClip();
         if (!clip) return;
-        clip.snapPoint = null;
-        renderSnapFlag();
-        updateSnapBtn();
-        toast("Точка-магнит снята", "amber");
+        const markerId = dot.closest(".deck-marker").dataset.markerId;
+        removeMarker(clip, markerId);
       });
 
       dom.btnMute.addEventListener("click", () => {
@@ -2968,7 +3026,7 @@
       window.addEventListener("keydown", (e) => {
         if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
         if (e.code === "Space") { e.preventDefault(); togglePlayback(); }
-        else if (e.code === "KeyM") { e.preventDefault(); toggleSnapPoint(); }
+        else if (e.code === "KeyM") { e.preventDefault(); addMarkerAtPlayhead(); }
         else if (e.code === "Delete" || e.code === "Backspace") {
           const clip = getActiveClip();
           if (clip) { e.preventDefault(); deleteClip(clip.id); }
